@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car Nerd Buddies</title>
+<meta name="description" content="A few friends who talk about cars way too much.">
+<style>
+  :root { --bg:#111; --fg:#f2efe9; --muted:#9a958c; --accent:#ff5a1f; --card:#1b1b1b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.6 system-ui, sans-serif; }
+  a { color:var(--accent); }
+  header, main, footer { max-width:960px; margin:0 auto; padding:0 1.25rem; }
+  header { display:flex; justify-content:space-between; align-items:center; padding-top:1.25rem; }
+  .logo { font-weight:800; letter-spacing:.08em; text-transform:uppercase; text-decoration:none; color:var(--fg); }
+  .logo span { color:var(--accent); }
+  nav a { margin-left:1.25rem; color:var(--muted); text-decoration:none; }
+  nav a:hover, nav a:focus { color:var(--fg); }
+  .hero { padding:5rem 0 4rem; border-bottom:4px solid var(--accent); }
+  .hero h1 { font-size:clamp(2.5rem, 8vw, 5rem); line-height:1; margin:0 0 1rem; font-weight:900; text-transform:uppercase; }
+  .hero p { font-size:1.25rem; color:var(--muted); max-width:36ch; margin:0; }
+  section { padding:3rem 0; }
+  h2 { text-transform:uppercase; letter-spacing:.06em; font-size:1rem; color:var(--accent); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:1rem; }
+  .card { background:var(--card); padding:1.25rem; border-left:3px solid var(--accent); }
+  .card h3 { margin:0 0 .25rem; }
+  .card p { margin:0; color:var(--muted); }
+  footer { padding:2rem 1.25rem 3rem; color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<header>
+  <a class="logo" href="/">Car Nerd <span>Buddies</span></a>
+  <nav aria-label="Main">
+    <a href="#garage">Garage</a>
+    <a href="#what">What we do</a>
+  </nav>
+</header>
+
+<main>
+  <div class="hero">
+    <h1>Car Nerd Buddies</h1>
+    <p>A few friends who talk about cars way too much. Now we have a website about it.</p>
+  </div>
+
+  <section id="what">
+    <h2>What we do</h2>
+    <div class="grid">
+      <div class="card"><h3>Wrench</h3><p>Weekend projects, busted knuckles, and that one bolt nobody can reach.</p></div>
+      <div class="card"><h3>Drive</h3><p>Back roads, early mornings, and finding the best diner on the way.</p></div>
+      <div class="card"><h3>Argue</h3><p>Manual vs. auto, the greatest engine ever made, and whether a wagon counts as a sports car (it does).</p></div>
+    </div>
+  </section>
+
+  <section id="garage">
+    <h2>The garage</h2>
+    <!-- Replace with each buddy and their car -->
+    <div class="grid">
+      <div class="card"><h3>Buddy One</h3><p>Year Make Model — the daily that is also the project.</p></div>
+      <div class="card"><h3>Buddy Two</h3><p>Year Make Model — mostly on jack stands.</p></div>
+      <div class="card"><h3>Buddy Three</h3><p>Year Make Model — the sensible one. Allegedly.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>&copy; 2026 Car Nerd Buddies. Built by friends, powered by octane.</footer>
+</body>
+</html>
