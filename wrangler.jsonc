@@ -1,0 +1,9 @@
+{
+  "name": "carnerdbuddies",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  "routes": [
+    { "pattern": "carnerdbuddies.com", "custom_domain": true },
+    { "pattern": "www.carnerdbuddies.com", "custom_domain": true }
+  ]
+}
