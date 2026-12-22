@@ -1,8 +1,9 @@
+import { gps } from "./exif";
 import { type Env, codeMatches, esc, fail, formPlayer, page, players, text, whoForm } from "./index";
 
 const MAX_PHOTO = 15 * 1024 * 1024;
 const PER_PAGE = 60;
-type Post = { id: number; player_id: number; kind: "image" | "link"; image_key: string | null; url: string | null; title: string | null; og_image: string | null; caption: string | null; tags: string; created_at: number; author: string };
+type Post = { id: number; player_id: number; kind: "image" | "link"; image_key: string | null; url: string | null; title: string | null; og_image: string | null; caption: string | null; tags: string; lat: number | null; lng: number | null; created_at: number; author: string };
 
 const feedFail = (message: string, status: number) => fail(message, status, true, "/feed", "The feed");
 const cleanTag = (s: string) => s.toLowerCase().replace(/[^a-z0-9-]/g, "");
@@ -51,7 +52,7 @@ const posts = async (env: Env, limit: number, tag = "", before: number | null = 
     .bind(before, tag && `,${tag},`, limit).all<Post>()).results;
 
 function postMedia(p: Post): string {
-  if (p.kind === "image") return `<a href="/feed/img/${p.id}"><img src="/feed/img/${p.id}" alt="${esc(p.caption || `Photo from ${p.author}`)}" loading="lazy"></a>`;
+  if (p.kind === "image") return `<a href="/feed/img/${p.id}"><img src="/feed/img/${p.id}" alt="${esc(p.caption || `Photo from ${p.author}`)}" loading="lazy"></a>${p.lat === null ? "" : `<a class="where" href="https://www.google.com/maps/search/?api=1&amp;query=${p.lat},${p.lng}" rel="noopener noreferrer" target="_blank">📍 Where it was taken</a>`}`;
   const video = youtubeId(p.url!);
   if (video) return `<iframe src="https://www.youtube-nocookie.com/embed/${video}" title="${esc(p.caption || "YouTube video")}" loading="lazy" allowfullscreen></iframe>`;
   const host = esc(new URL(p.url!).hostname);
@@ -111,7 +112,7 @@ ${tag ? `<p><a href="/feed">Show every post</a></p>` : ""}${items ? `<ul class="
 
 export async function feedJson(env: Env): Promise<Response> {
   const list = (await posts(env, 30)).map((p) => ({
-    id: p.id, kind: p.kind, url: p.url, title: p.title, image: p.kind === "image" ? `/feed/img/${p.id}` : p.og_image, caption: p.caption, tags: tagsOf(p), author: p.author, created_at: p.created_at,
+    id: p.id, kind: p.kind, url: p.url, title: p.title, image: p.kind === "image" ? `/feed/img/${p.id}` : p.og_image, caption: p.caption, tags: tagsOf(p), lat: p.lat, lng: p.lng, author: p.author, created_at: p.created_at,
   }));
   return Response.json(list, { headers: { "cache-control": "public, max-age=60" } });
 }
@@ -128,21 +129,23 @@ async function addPost(req: Request, env: Env): Promise<Response> {
   if (files.length > 1) return bad("Post one photo at a time", 400);
   const file = files[0];
   if (!file === !link) return bad("Add either a photo or a link", 400);
-  let key: string | null = null, og: Awaited<ReturnType<typeof openGraph>> = { title: null, image: null };
+  let key: string | null = null, at: ReturnType<typeof gps> = null, og: Awaited<ReturnType<typeof openGraph>> = { title: null, image: null };
   if (file) {
     // SVG can carry script, and these are served from our own origin. HEIC only displays in Safari; the iOS picker converts it to JPEG.
     const type = file.type.toLowerCase();
     if (!type.startsWith("image/") || type.startsWith("image/svg")) return bad("That file isn't a photo", 400);
     if (file.size > MAX_PHOTO) return bad("Photos can be up to 15MB", 413);
     key = `feed/${crypto.randomUUID()}`;
-    await env.SHOTS.put(key, file.stream(), { httpMetadata: { contentType: type } });
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    at = gps(bytes);
+    await env.SHOTS.put(key, bytes, { httpMetadata: { contentType: type } });
   } else {
     if (!isHttp(link)) return bad("Links must start with http(s)://", 400);
     if (!youtubeId(link)) og = await openGraph(link);
   }
   const tags = [...new Set(String(form.get("tags") ?? "").split(/[\s,]+/).map(cleanTag).filter(Boolean))].slice(0, 5);
-  const row = await env.DB.prepare("INSERT INTO posts (player_id, kind, image_key, url, title, og_image, caption, tags, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id")
-    .bind(me.id, file ? "image" : "link", key, link || null, og.title, og.image, String(form.get("caption") ?? "").trim().slice(0, 300) || null, tags.length ? `,${tags.join(",")},` : ",", Date.now()).first<{ id: number }>();
+  const row = await env.DB.prepare("INSERT INTO posts (player_id, kind, image_key, url, title, og_image, caption, tags, lat, lng, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id")
+    .bind(me.id, file ? "image" : "link", key, link || null, og.title, og.image, String(form.get("caption") ?? "").trim().slice(0, 300) || null, tags.length ? `,${tags.join(",")},` : ",", at?.lat ?? null, at?.lng ?? null, Date.now()).first<{ id: number }>();
   return json ? Response.json({ id: row!.id }, { status: 201 }) : Response.redirect(new URL("/feed", req.url).href, 303);
 }
 

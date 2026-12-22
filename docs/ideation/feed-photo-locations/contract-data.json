@@ -1,0 +1,150 @@
+{
+  "projectName": "Feed Photo Locations",
+  "slug": "feed-photo-locations",
+  "date": "2026-12-21",
+  "status": "Draft",
+  "gates": {
+    "dimensions": [
+      {
+        "key": "problem",
+        "label": "Problem Clarity",
+        "status": "ready",
+        "evidence": "User wants each feed photo to show where it was taken, sourced only from the photo's embedded EXIF GPS (src/feed.ts stores raw bytes in R2)."
+      },
+      {
+        "key": "goals",
+        "label": "Goal Definition",
+        "status": "ready",
+        "evidence": "Every image post whose JPEG has EXIF GPS shows an exact-coordinate map link; posts without GPS show nothing."
+      },
+      {
+        "key": "criteria",
+        "label": "Success Criteria",
+        "status": "ready",
+        "evidence": "All criteria are vitest assertions in test/feed.test.ts and test/exif.test.ts run by npm test."
+      },
+      {
+        "key": "scope",
+        "label": "Scope Boundaries",
+        "status": "ready",
+        "evidence": "User chose map link and server-side parse on upload; no backfill since the feed has no photos yet."
+      },
+      {
+        "key": "consistency",
+        "label": "Consistency",
+        "status": "ready",
+        "evidence": "Exact pin is public by choice, so leaving GPS in stored files adds no exposure; no conflicting answers."
+      }
+    ]
+  },
+  "problem": [
+    "Feed photos show no location. The photo's own EXIF GPS already sits in the stored R2 object but is never read, so viewers can't see where a car or event was shot."
+  ],
+  "goals": [
+    "Image posts with EXIF GPS show a link to the exact coordinates",
+    "Location comes only from the photo's EXIF, never the uploader's device location"
+  ],
+  "successCriteria": [
+    {
+      "criterion": "EXIF parser returns lat/lng for a GPS-tagged JPEG fixture and null for a JPEG without GPS, a PNG, and truncated bytes",
+      "check": {
+        "cmd": "npx vitest run test/exif.test.ts",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Uploading a GPS-tagged JPEG stores lat/lng and the feed renders a Google Maps link with those coordinates; a GPS-less photo renders no link; feed.json includes lat/lng",
+      "check": {
+        "cmd": "npx vitest run test/feed.test.ts",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Full suite still passes",
+      "check": {
+        "cmd": "npm test",
+        "expect": "exits 0"
+      }
+    }
+  ],
+  "scope": {
+    "mvp": [
+      {
+        "item": "src/exif.ts JPEG EXIF GPS parser",
+        "reason": "Core data source; no dependency needed"
+      },
+      {
+        "item": "Migration 0004 adding posts.lat/lng REAL columns",
+        "reason": "Parse once on upload, not per render"
+      },
+      {
+        "item": "Parse on upload, render map link, add lat/lng to feed.json",
+        "reason": "The visible feature"
+      }
+    ],
+    "outOfScope": [
+      {
+        "item": "Embedded maps / feed-wide map page",
+        "reason": "User chose a plain link"
+      },
+      {
+        "item": "HEIC/PNG/WebP GPS",
+        "reason": "Browser uploads are JPEG; others just show no pin"
+      },
+      {
+        "item": "Device geolocation or typed places",
+        "reason": "User: only the photo's own location"
+      },
+      {
+        "item": "Reverse geocoding to place names",
+        "reason": "Needs an external API; link suffices"
+      },
+      {
+        "item": "Backfill",
+        "reason": "No existing photos in the feed"
+      }
+    ],
+    "full": [],
+    "stretch": [],
+    "future": []
+  },
+  "decisions": [
+    {
+      "decision": "EXIF GPS only",
+      "rejected": "Device GPS at upload / typed place",
+      "reason": "User wants where the photo was taken, not where it was uploaded"
+    },
+    {
+      "decision": "Exact pin",
+      "rejected": "Place name or rounded coordinates",
+      "reason": "User choice; privacy tradeoff acknowledged"
+    },
+    {
+      "decision": "Google Maps link",
+      "rejected": "Embedded Leaflet map",
+      "reason": "No library or page weight"
+    },
+    {
+      "decision": "Parse server-side on upload into D1",
+      "rejected": "Parse on every render",
+      "reason": "Fast feed, works without JS, enables backfill"
+    },
+    {
+      "decision": "Hand-written JPEG parser",
+      "rejected": "exifr dependency",
+      "reason": "Repo has no runtime deps; GPS-only parse is small"
+    }
+  ],
+  "execution": {
+    "strategy": "Sequential",
+    "phases": [
+      {
+        "title": "Feed photo locations",
+        "risk": "low",
+        "blocking": true,
+        "specPath": "docs/ideation/feed-photo-locations/spec.md",
+        "notes": "Parser, migration, upload+render"
+      }
+    ]
+  }
+}

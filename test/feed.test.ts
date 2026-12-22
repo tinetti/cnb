@@ -1,7 +1,7 @@
 import { env } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handle } from "../src/index";
-import { CODE, PICKS_TIME, deletePost, png, postImage, postLink, req, seed } from "./helpers";
+import { CODE, PICKS_TIME, deletePost, gpsJpeg, png, postImage, postLink, req, seed } from "./helpers";
 
 type Row = { id: number; image_key: string | null; title: string | null; og_image: string | null; tags: string };
 const rows = async () => (await env.DB.prepare("SELECT * FROM posts ORDER BY id").all<Row>()).results;
@@ -13,6 +13,23 @@ beforeEach(() => { vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("ne
 afterEach(() => { vi.restoreAllMocks(); });
 
 describe("upload", () => {
+  it("links to where a photo was taken", async () => {
+    const [a] = await seed("Ann");
+    await postImage(a.id, new File([gpsJpeg(36.5844, -121.7534)], "a.jpg", { type: "image/jpeg" }));
+    await postImage(a.id, png());
+    const [withGps, without] = await env.DB.prepare("SELECT lat, lng FROM posts ORDER BY id").all<{ lat: number | null; lng: number | null }>().then((r) => r.results);
+    expect(withGps.lat).toBeCloseTo(36.5844, 4);
+    expect(withGps.lng).toBeCloseTo(-121.7534, 4);
+    expect(without).toEqual({ lat: null, lng: null });
+    const html = await feed();
+    expect(html.match(/google\.com\/maps/g)).toHaveLength(1);
+    expect(html).toMatch(/href="https:\/\/www\.google\.com\/maps\/search\/\?api=1&amp;query=36\.5844\d*,-121\.7534\d*"/);
+    const json = await (await req("/feed.json", PICKS_TIME)).json<{ lat: number | null; lng: number | null }[]>();
+    expect(json[1].lat).toBeCloseTo(36.5844, 4);
+    expect(json[0]).toMatchObject({ lat: null, lng: null });
+  });
+
+
   it("stores an image and serves it", async () => {
     const [a] = await seed("Ann");
     const res = await postImage(a.id, png(10), { caption: "<b>Miata</b>" });
@@ -118,7 +135,7 @@ describe("tag", () => {
     const [link, image] = await res.json<Record<string, unknown>[]>();
     expect(link).toMatchObject({ kind: "link", url: "https://example.com/a", image: null, tags: [] });
     expect(image).toEqual({
-      id, kind: "image", url: null, title: null, image: `/feed/img/${id}`, caption: "Supra", tags: ["jdm", "turbo"], author: "Ann", created_at: expect.any(Number),
+      id, kind: "image", url: null, title: null, image: `/feed/img/${id}`, caption: "Supra", tags: ["jdm", "turbo"], lat: null, lng: null, author: "Ann", created_at: expect.any(Number),
     });
   });
 });

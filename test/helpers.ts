@@ -102,3 +102,27 @@ export function deletePost(id: number, fields: { player?: number; code?: string;
   for (const [k, v] of Object.entries(fields)) f.set(k, String(v));
   return req(`/feed/${id}/delete`, PICKS_TIME, { method: "POST", body: f });
 }
+
+// Minimal JPEG with a big-endian EXIF GPS block, to exercise src/exif.ts.
+export function gpsJpeg(lat: number, lng: number): Uint8Array {
+  const t = new DataView(new ArrayBuffer(128));
+  t.setUint16(0, 0x4d4d); t.setUint16(2, 42); t.setUint32(4, 8);
+  t.setUint16(8, 1); t.setUint16(10, 0x8825); t.setUint16(12, 4); t.setUint32(14, 1); t.setUint32(18, 26); t.setUint32(22, 0);
+  t.setUint16(26, 4);
+  const entry = (i: number, tag: number, type: number, count: number, value: number) => {
+    const o = 28 + i * 12;
+    t.setUint16(o, tag); t.setUint16(o + 2, type); t.setUint32(o + 4, count); t.setUint32(o + 8, value);
+  };
+  const ref = (c: string) => c.charCodeAt(0) << 24;
+  entry(0, 1, 2, 2, ref(lat < 0 ? "S" : "N"));
+  entry(1, 2, 5, 3, 80);
+  entry(2, 3, 2, 2, ref(lng < 0 ? "W" : "E"));
+  entry(3, 4, 5, 3, 104);
+  const dms = (o: number, v: number) => {
+    const a = Math.abs(v), d = Math.floor(a), m = Math.floor((a - d) * 60), s = Math.round(((a - d) * 60 - m) * 60 * 10000);
+    [[d, 1], [m, 1], [s, 10000]].forEach(([n, den], i) => { t.setUint32(o + i * 8, n); t.setUint32(o + i * 8 + 4, den); });
+  };
+  dms(80, lat); dms(104, lng);
+  const head = [0xff, 0xd8, 0xff, 0xe1, 0, 2 + 6 + 128, 0x45, 0x78, 0x69, 0x66, 0, 0];
+  return new Uint8Array([...head, ...new Uint8Array(t.buffer), 0xff, 0xd9]);
+}
