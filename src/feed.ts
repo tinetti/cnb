@@ -10,6 +10,8 @@ const cleanTag = (s: string) => s.toLowerCase().replace(/[^a-z0-9-]/g, "");
 const tagsOf = (p: Post) => p.tags.split(",").filter(Boolean);
 const isHttp = (u: string) => URL.canParse(u) && /^https?:$/.test(new URL(u).protocol);
 
+const embedUrl = (id: string) => `https://www.youtube-nocookie.com/embed/${id}`;
+
 function youtubeId(link: string): string | null {
   const u = new URL(link);
   const host = u.hostname.replace(/^(www|m)\./, "");
@@ -54,7 +56,7 @@ const posts = async (env: Env, limit: number, tag = "", before: number | null = 
 function postMedia(p: Post): string {
   if (p.kind === "image") return `<a href="/feed/img/${p.id}"><img src="/feed/img/${p.id}" alt="${esc(p.caption || `Photo from ${p.author}`)}" loading="lazy"></a>${p.lat === null ? "" : `<a class="where" href="https://www.google.com/maps/search/?api=1&amp;query=${p.lat},${p.lng}" rel="noopener noreferrer" target="_blank">📍 Where it was taken</a>`}`;
   const video = youtubeId(p.url!);
-  if (video) return `<iframe src="https://www.youtube-nocookie.com/embed/${video}" title="${esc(p.caption || "YouTube video")}" loading="lazy" allowfullscreen></iframe>`;
+  if (video) return `<iframe src="${embedUrl(video)}" title="${esc(p.caption || "YouTube video")}" loading="lazy" allowfullscreen></iframe>`;
   const host = esc(new URL(p.url!).hostname);
   return `<a class="link" href="${esc(p.url)}" rel="noopener noreferrer" target="_blank">${p.og_image ? `<img src="${esc(p.og_image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
 <h3>${p.title ? esc(p.title) : host}</h3>${p.title ? `<p>${host}</p>` : ""}</a>`;
@@ -111,8 +113,9 @@ ${tag ? `<p><a href="/feed">Show every post</a></p>` : ""}${items ? `<ul class="
 }
 
 export async function feedJson(env: Env): Promise<Response> {
+  const video = (p: Post) => { const id = p.url && youtubeId(p.url); return id ? embedUrl(id) : null; };
   const list = (await posts(env, 30)).map((p) => ({
-    id: p.id, kind: p.kind, url: p.url, title: p.title, image: p.kind === "image" ? `/feed/img/${p.id}` : p.og_image, caption: p.caption, tags: tagsOf(p), lat: p.lat, lng: p.lng, author: p.author, created_at: p.created_at,
+    id: p.id, kind: p.kind, url: p.url, title: p.title, image: p.kind === "image" ? `/feed/img/${p.id}` : p.og_image, video: video(p), caption: p.caption, tags: tagsOf(p), lat: p.lat, lng: p.lng, author: p.author, created_at: p.created_at,
   }));
   return Response.json(list, { headers: { "cache-control": "public, max-age=60" } });
 }

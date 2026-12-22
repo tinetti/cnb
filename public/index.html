@@ -53,6 +53,16 @@ const res = await fetch("/feed.json");
 const posts = res.ok ? await res.json() : [];
 for (const p of posts.slice(0, 6)) {
   const a = document.createElement("a"), li = document.createElement("li");
+  list.append(li);
+  if (p.video) {
+    const frame = document.createElement("iframe");
+    frame.title = p.caption || "YouTube video";
+    frame.loading = "lazy";
+    frame.allowFullscreen = true;
+    frame.src = p.video;
+    li.append(frame);
+    continue;
+  }
   const label = p.title || p.caption || (p.url ? new URL(p.url).hostname : `Photo from ${p.author}`);
   a.href = p.url || p.image;
   if (p.url) a.rel = "noopener noreferrer";
@@ -66,7 +76,6 @@ for (const p of posts.slice(0, 6)) {
     a.append(img);
   } else a.textContent = label;
   li.append(a);
-  list.append(li);
 }
 section.hidden = !posts.length;
 </script>

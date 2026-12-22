@@ -135,7 +135,7 @@ describe("tag", () => {
     const [link, image] = await res.json<Record<string, unknown>[]>();
     expect(link).toMatchObject({ kind: "link", url: "https://example.com/a", image: null, tags: [] });
     expect(image).toEqual({
-      id, kind: "image", url: null, title: null, image: `/feed/img/${id}`, caption: "Supra", tags: ["jdm", "turbo"], lat: null, lng: null, author: "Ann", created_at: expect.any(Number),
+      id, kind: "image", url: null, title: null, image: `/feed/img/${id}`, video: null, caption: "Supra", tags: ["jdm", "turbo"], lat: null, lng: null, author: "Ann", created_at: expect.any(Number),
     });
   });
 });
@@ -196,6 +196,7 @@ describe("youtube", () => {
     const [a] = await seed("Ann");
     expect((await postLink(a.id, url)).status).toBe(303);
     expect(await feed()).toContain('src="https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"');
+    expect(await (await req("/feed.json", PICKS_TIME)).json()).toMatchObject([{ video: "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ" }]);
     expect(fetch).not.toHaveBeenCalled();
   });
 

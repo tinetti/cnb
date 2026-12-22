@@ -50,6 +50,8 @@ nav { display: flex; flex-wrap: wrap; gap: 0 1.25rem; font-weight: 600; }
 .pins a { display: grid; place-items: center; aspect-ratio: 4 / 3; padding: .75rem; overflow: hidden; overflow-wrap: anywhere; text-align: center; font-weight: 600; background: var(--white); border-radius: 4px; }
 .pins a:has(img) { padding: 0; }
 .pins img { width: 100%; height: 100%; object-fit: cover; }
+.pins iframe { display: block; width: 100%; aspect-ratio: 4 / 3; border: 0; border-radius: 4px; }
+@media (max-width: 39.99rem) { .pins li:has(iframe) { grid-column: 1 / -1; } .pins iframe { aspect-ratio: 16 / 9; } }
 @media (min-width: 40rem) { .pins { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* Content */
