@@ -28,6 +28,12 @@ it("one car can be saved on its own", async () => {
   expect(html).toContain('action="/p/tok-ann-0/picks/0"');
 });
 
+it("each form is labeled with its category", async () => {
+  const [a] = await seed("Ann");
+  const html = await page(a.token);
+  for (const c of ["Daily driver", "Sports car", "X-factor"]) expect(html).toContain(c);
+});
+
 it("slot outside 0-2 is rejected", async () => {
   const [a] = await seed("Ann");
   expect((await submitCar(a.token, 3)).status).toBe(404);

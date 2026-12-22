@@ -6,7 +6,8 @@ type Player = { id: number; name: string; token: string };
 type Pick = { player_id: number; slot: number; name: string; url: string | null; price: number };
 
 const MAX_SHOT = 5 * 1024 * 1024;
-const SLOTS = [0, 1, 2];
+const CATEGORIES = ["Daily driver", "Sports car", "X-factor"];
+const SLOTS = CATEGORIES.map((_, i) => i);
 const money = (n: number) => `$${n.toLocaleString("en-US")}`;
 const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -41,7 +42,7 @@ async function sets(env: Env) {
 }
 
 function carList(picks: Pick[], token: string) {
-  return picks.map((p) => `<div><h3>${esc(p.name)} — ${money(p.price)}</h3>
+  return picks.map((p) => `<div><h3>${CATEGORIES[p.slot]}: ${esc(p.name)} — ${money(p.price)}</h3>
 <img src="/img/${p.player_id}-${p.slot}/${esc(token)}" alt="${esc(p.name)} listing screenshot" loading="lazy">
 ${p.url ? `<p><a href="${esc(p.url)}" rel="noopener noreferrer" target="_blank">Listing</a></p>` : ""}</div>`).join("");
 }
@@ -54,15 +55,15 @@ function picksPage(me: Player, picks: Pick[]): Response {
     : "";
   const fields = SLOTS.map((i) => {
     const p = picks.find((x) => x.slot === i);
-    return `<form method="post" action="/p/${esc(me.token)}/picks/${i}" enctype="multipart/form-data"><fieldset><legend>Car ${i + 1}${p ? "" : " — not saved yet"}</legend>
+    return `<form method="post" action="/p/${esc(me.token)}/picks/${i}" enctype="multipart/form-data"><fieldset><legend>${CATEGORIES[i]}${p ? "" : " — not saved yet"}</legend>
 <label>Name <input name="name" required value="${esc(p?.name)}"></label>
 <label>Price (USD) <input name="price" type="number" min="0" step="1" required value="${esc(p?.price)}"></label>
 <label>Listing URL (optional) <input name="url" type="url" value="${esc(p?.url)}"></label>
 <label>Screenshot (image, max 5MB)${p ? " — leave empty to keep current" : ""} <input name="shot" type="file" accept="image/*" ${p ? "" : "required"}></label>
 ${p ? `<img src="/img/${me.id}-${i}/${esc(me.token)}" alt="current screenshot" loading="lazy">` : ""}
-<button>Save car ${i + 1}</button></fieldset></form>`;
+<button>Save ${CATEGORIES[i].toLowerCase()}</button></fieldset></form>`;
   }).join("");
-  return page("Your picks", `<p>Hi ${esc(me.name)}. Pick 3 cars for sale totaling about ${money(CAP)}. Editable until ${fmtET(ENTRIES_CLOSE)}. Nobody sees your picks until then. Save each car separately; your set only counts once all 3 are saved.</p>
+  return page("Your picks", `<p>Hi ${esc(me.name)}. Pick 3 cars for sale (a daily driver, a sports car and an x-factor) totaling about ${money(CAP)}. Editable until ${fmtET(ENTRIES_CLOSE)}. Nobody sees your picks until then. Save each car separately; your set only counts once all 3 are saved.</p>
 ${summary}${fields}`);
 }
 
@@ -93,7 +94,7 @@ async function saveCar(env: Env, me: Player, slot: number, form: FormData): Prom
   const url = String(form.get("url") ?? "").trim();
   const shot = form.get("shot");
   const file = shot instanceof File && shot.size > 0 ? shot : null;
-  const car = `Car ${slot + 1}`;
+  const car = CATEGORIES[slot];
   if (!name || rawPrice === "" || !Number.isFinite(price) || price < 0) return text(`${car}: name and price are required`, 400);
   if (url && !/^https?:\/\//i.test(url)) return text(`${car}: listing URL must start with http(s)://`, 400);
   const key = `${me.id}/${slot}`;
