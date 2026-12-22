@@ -84,6 +84,39 @@ it("delete removes the car, its image and clears the entry slot", async () => {
   expect(await contest(PICKS_TIME)).toMatch(/Ann[^<]*not yet/);
 });
 
+const entry = (player: number) =>
+  env.DB.prepare("SELECT slot, car_id FROM entries WHERE player_id = ? ORDER BY slot").bind(player).all().then((r) => r.results);
+
+it("the first car in a category becomes the entry; later ones don't replace it", async () => {
+  const [a] = await seed("Ann");
+  const c = await cookieFor(a.id);
+  await addCar(c, 1);
+  const [first] = await carIds(a.id);
+  expect(await entry(a.id)).toEqual([{ slot: 1, car_id: first }]);
+  await addCar(c, 1);
+  expect(await entry(a.id)).toEqual([{ slot: 1, car_id: first }]);
+});
+
+it("deleting down to one car in a category selects the one left", async () => {
+  const [a] = await seed("Ann");
+  const c = await cookieFor(a.id);
+  for (let i = 0; i < 3; i++) await addCar(c, 1);
+  const [x, y, z] = await carIds(a.id);
+  await deleteCar(c, x);
+  expect(await entry(a.id)).toEqual([]);
+  await deleteCar(c, y);
+  expect(await entry(a.id)).toEqual([{ slot: 1, car_id: z }]);
+});
+
+it("choosing None for a lone car sticks when another category changes", async () => {
+  const [a] = await seed("Ann");
+  const c = await cookieFor(a.id);
+  await addCar(c, 0);
+  await saveEntry(c, [null, null, null]);
+  await addCar(c, 1);
+  expect(await entry(a.id)).toMatchObject([{ slot: 1 }]);
+});
+
 it("cannot delete someone else's car", async () => {
   const [a, b] = await seed("Ann", "Bob");
   const [id] = await submitPicks(b.id, [0]);
