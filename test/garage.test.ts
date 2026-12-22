@@ -46,12 +46,13 @@ it("add car validation", async () => {
   expect((await addCar(c, 3)).status).toBe(400);
   expect((await addCar(c, 0, { shot: null })).status).toBe(400);
   expect((await addCar(c, 0, { shot: png(10, "text/plain") })).status).toBe(400);
-  expect((await addCar(c, 0, { shot: png(5 * 1024 * 1024 + 1) })).status).toBe(400);
+  expect((await addCar(c, 0, { shot: png(15 * 1024 * 1024 + 1) })).status).toBe(400);
   expect((await addCar(c, 0, { name: "" })).status).toBe(400);
   expect((await addCar(c, 0, { price: "" })).status).toBe(400);
   expect((await addCar(c, 0, { url: "javascript:alert(1)" })).status).toBe(400);
   expect(await n("cars")).toBe(0);
   expect((await addCar(c, 0, { url: "https://example.com/car" })).status).toBe(303);
+  expect((await addCar(c, 0, { shot: png(6 * 1024 * 1024) })).status).toBe(303);
 });
 
 it("multiple cars per category persist and show in the garage", async () => {

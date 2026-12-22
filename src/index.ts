@@ -3,7 +3,7 @@ import { CAP, ENTRIES_CLOSE, VOTES_CLOSE, stageAt } from "./stage";
 
 export interface Env { DB: D1Database; SHOTS: R2Bucket; GROUP_CODE: string }
 
-const MAX_SHOT = 5 * 1024 * 1024;
+const MAX_SHOT = 15 * 1024 * 1024;
 const CATEGORIES = ["Daily driver", "Sports car", "X-factor"];
 const SLOTS = CATEGORIES.map((_, i) => i);
 const money = (n: number) => `$${n.toLocaleString("en-US")}`;
@@ -136,7 +136,7 @@ ${inSlot(i).map((c) => `<label class="choice"><input type="radio" name="slot${i}
 <label>Name <input name="name" required></label>
 <label>Price (USD) <input name="price" type="number" min="0" step="1" required></label>
 <label>Listing URL (optional) <input name="url" type="url"></label>
-<label>Screenshot (image, max 5MB) <input name="shot" type="file" accept="image/*" required></label><button>Save to garage</button></form>
+<label>Screenshot (image, max 15MB) <input name="shot" type="file" accept="image/*" required></label><button>Save to garage</button></form>
 <h2>My garage</h2>${garage}`);
 }
 
@@ -152,7 +152,7 @@ async function addCar(env: Env, me: Player, form: FormData): Promise<Response | 
   if (!name || rawPrice === "" || !Number.isFinite(price) || price < 0) return fail("Name and price are required", 400);
   if (url && !/^https?:\/\//i.test(url)) return fail("Listing URL must start with http(s)://", 400);
   if (!file) return fail("Screenshot is required", 400);
-  if (!file.type.startsWith("image/") || file.size > MAX_SHOT) return fail("Screenshot must be an image up to 5MB", 400);
+  if (!file.type.startsWith("image/") || file.size > MAX_SHOT) return fail("Screenshot must be an image up to 15MB", 400);
   const key = `car/${crypto.randomUUID()}`;
   await env.SHOTS.put(key, file.stream(), { httpMetadata: { contentType: file.type } });
   await env.DB.prepare("INSERT INTO cars (player_id, slot, name, url, price, image_key) VALUES (?, ?, ?, ?, ?, ?)")
