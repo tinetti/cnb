@@ -7,6 +7,10 @@ export interface Env { DB: D1Database; SHOTS: R2Bucket; GROUP_CODE: string; ADMI
 const MAX_SHOT = 15 * 1024 * 1024;
 const CATEGORIES = ["Daily driver", "Sports car", "X-factor"];
 const SLOTS = CATEGORIES.map((_, i) => i);
+const ANY_SLOT = 2; // the x-factor can be any car in the garage
+const inEntrySlot = (c: { slot: number }, slot: number) => slot === ANY_SLOT || c.slot === slot;
+// A car as entered: its slot is the entry slot, not the one it was saved with.
+const ENTRY_CAR = "c.id, c.player_id, e.slot, c.name, c.url, c.price, c.image_key";
 const money = (n: number) => `$${n.toLocaleString("en-US")}`;
 export const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -56,12 +60,12 @@ export const players = async (env: Env) =>
   (await env.DB.prepare("SELECT id, name FROM players ORDER BY name").all<Player>()).results;
 const slotOf = (s: unknown) => SLOTS.find((i) => String(i) === s);
 const entryOf = async (env: Env, id: number) =>
-  (await env.DB.prepare("SELECT c.* FROM entries e JOIN cars c ON c.id = e.car_id WHERE e.player_id = ? ORDER BY e.slot").bind(id).all<Car>()).results;
+  (await env.DB.prepare(`SELECT ${ENTRY_CAR} FROM entries e JOIN cars c ON c.id = e.car_id WHERE e.player_id = ? ORDER BY e.slot`).bind(id).all<Car>()).results;
 
 // Complete sets in stable (player id) order; letters never reveal the owner.
 async function sets(env: Env) {
   const rows = (await env.DB.prepare(
-    "SELECT c.*, u.name owner FROM entries e JOIN cars c ON c.id = e.car_id JOIN players u ON u.id = e.player_id ORDER BY e.player_id, e.slot",
+    `SELECT ${ENTRY_CAR}, u.name owner FROM entries e JOIN cars c ON c.id = e.car_id JOIN players u ON u.id = e.player_id ORDER BY e.player_id, e.slot`,
   ).all<Car & { owner: string }>()).results;
   const byPlayer = new Map<number, (Car & { owner: string })[]>();
   for (const r of rows) byPlayer.set(r.player_id, [...(byPlayer.get(r.player_id) ?? []), r]);
@@ -120,15 +124,15 @@ async function resultsStage(env: Env): Promise<Response> {
 async function garagePage(env: Env, me: Player): Promise<Response> {
   const cars = (await env.DB.prepare("SELECT * FROM cars WHERE player_id = ? ORDER BY slot, id").bind(me.id).all<Car>()).results;
   const entry = await entryOf(env, me.id);
-  const chosen = new Set(entry.map((c) => c.id));
+  const chosen = (i: number) => entry.find((p) => p.slot === i)?.id;
   const total = entry.reduce((s, p) => s + p.price, 0);
   const diff = total - CAP;
   const missing = SLOTS.filter((i) => !entry.some((p) => p.slot === i)).map((i) => CATEGORIES[i].toLowerCase());
-  const inSlot = (i: number) => cars.filter((c) => c.slot === i);
+  const inSlot = (i: number) => cars.filter((c) => inEntrySlot(c, i));
   const garage = cars.length ? `<ul class="row">${cars.map((c) => carItem(c, `<form method="post" action="/topnerd2026/garage/delete"><input type="hidden" name="car" value="${c.id}"><button class="quiet" aria-label="Delete ${esc(c.name)}">Delete</button></form>`)).join("")}</ul>` : "<p>Nothing saved yet. Add your first candidate above.</p>";
   const entryForm = SLOTS.map((i) => `<fieldset><legend>${CATEGORIES[i]}</legend>
-<label class="choice"><input type="radio" name="slot${i}" value=""${inSlot(i).some((c) => chosen.has(c.id)) ? "" : " checked"}> None</label>
-${inSlot(i).map((c) => `<label class="choice"><input type="radio" name="slot${i}" value="${c.id}"${chosen.has(c.id) ? " checked" : ""}> ${esc(c.name)}, ${money(c.price)}</label>`).join("")}</fieldset>`).join("");
+<label class="choice"><input type="radio" name="slot${i}" value=""${chosen(i) === undefined ? " checked" : ""}> None</label>
+${inSlot(i).map((c) => `<label class="choice"><input type="radio" name="slot${i}" value="${c.id}"${chosen(i) === c.id ? " checked" : ""}> ${esc(c.name)}, ${money(c.price)}</label>`).join("")}</fieldset>`).join("");
   return page("My garage", `<p class="price">${money(total)}</p><p>${diff === 0 ? "Right on" : `${money(Math.abs(diff))} ${diff > 0 ? "over" : "under"}`} the ${money(CAP)} cap${missing.length ? `. Still needed: ${missing.join(", ")}.` : ""}</p>`,
     `<p>Hi ${esc(me.name)}. You can change your garage and entry until ${fmtET(ENTRIES_CLOSE)}. <a href="/topnerd2026">Back to the contest</a></p>
 <h2>My entry</h2><form method="post" action="/topnerd2026/garage/entry"><div class="row">${entryForm}</div><button>Save entry</button></form>
@@ -143,7 +147,7 @@ ${inSlot(i).map((c) => `<label class="choice"><input type="radio" name="slot${i}
 
 // A category's only car is its entry, unless the player has already picked.
 const pickLoneCar = (env: Env, playerId: number, slot: number) => env.DB.prepare(
-  "INSERT OR IGNORE INTO entries (player_id, slot, car_id) SELECT player_id, slot, MIN(id) FROM cars WHERE player_id = ? AND slot = ? GROUP BY player_id, slot HAVING COUNT(*) = 1",
+  "INSERT OR IGNORE INTO entries (player_id, slot, car_id) SELECT player_id, slot, MIN(id) FROM cars WHERE player_id = ? AND slot = ? GROUP BY player_id, slot HAVING COUNT(*) = 1 AND MIN(id) NOT IN (SELECT car_id FROM entries)",
 ).bind(playerId, slot);
 
 async function addCar(env: Env, me: Player, form: FormData): Promise<Response | null> {
@@ -183,11 +187,14 @@ async function deleteCar(env: Env, me: Player, form: FormData): Promise<null> {
 
 async function saveEntry(env: Env, me: Player, form: FormData): Promise<Response | null> {
   const stmts = [];
+  const picked = new Set<string>();
   for (const slot of SLOTS) {
     const raw = String(form.get(`slot${slot}`) ?? "");
     if (!raw) { stmts.push(env.DB.prepare("DELETE FROM entries WHERE player_id = ? AND slot = ?").bind(me.id, slot)); continue; }
-    const ok = await env.DB.prepare("SELECT id FROM cars WHERE id = ? AND player_id = ? AND slot = ?").bind(Number(raw), me.id, slot).first();
-    if (!ok) return fail(`${CATEGORIES[slot]}: choose one of your own ${CATEGORIES[slot].toLowerCase()} cars`, 400);
+    if (picked.has(raw)) return fail("Each car can only fill one category", 400);
+    picked.add(raw);
+    const car = await env.DB.prepare("SELECT slot FROM cars WHERE id = ? AND player_id = ?").bind(Number(raw), me.id).first<{ slot: number }>();
+    if (!car || !inEntrySlot(car, slot)) return fail(`${CATEGORIES[slot]}: choose one of your own ${CATEGORIES[slot].toLowerCase()} cars`, 400);
     stmts.push(env.DB.prepare("INSERT OR REPLACE INTO entries (player_id, slot, car_id) VALUES (?, ?, ?)").bind(me.id, slot, Number(raw)));
   }
   await env.DB.batch(stmts);

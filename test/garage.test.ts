@@ -160,3 +160,26 @@ it("garage closed after entries close", async () => {
   expect((await login(a.id, undefined, VOTING_TIME)).status).toBe(403);
   expect((await garage(c, VOTING_TIME)).status).toBe(303);
 });
+
+it("any of my cars can be the x-factor, but not a car already in the entry", async () => {
+  const [a] = await seed("Ann");
+  const c = await cookieFor(a.id);
+  await addCar(c, 0);
+  await addCar(c, 1);
+  const [daily, sports] = await carIds(a.id);
+  expect((await saveEntry(c, [null, sports, daily])).status).toBe(303);
+  expect(await entry(a.id)).toEqual([{ slot: 1, car_id: sports }, { slot: 2, car_id: daily }]);
+  expect(await (await garage(c)).text()).toMatch(/Still needed: daily driver\./);
+  expect((await saveEntry(c, [daily, sports, daily])).status).toBe(400);
+});
+
+it("a lone car already used as the x-factor is not auto-picked again", async () => {
+  const [a] = await seed("Ann");
+  const c = await cookieFor(a.id);
+  await addCar(c, 0);
+  await addCar(c, 0);
+  const [x, other] = await carIds(a.id);
+  await saveEntry(c, [null, null, x]);
+  await deleteCar(c, other);
+  expect(await entry(a.id)).toEqual([{ slot: 2, car_id: x }]);
+});
