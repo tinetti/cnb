@@ -4,5 +4,5 @@ import { beforeEach } from "vitest";
 
 await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
 beforeEach(async () => {
-  await env.DB.batch(["votes", "picks", "players"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(["votes", "entries", "cars", "players"].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 });

@@ -88,9 +88,12 @@ home page `public/index.html` stays at `/` and links to `/topnerd2026`. Players 
 - `GET /topnerd2026` — picks stage: players + who submitted (no cars), "Need ideas?" box with 3 random
   cars from `src/ideas.ts` totalling <= $150k, picks form. Voting: anonymous sets + who voted.
   Results: names, counts, co-champions.
-- `POST /topnerd2026/picks` / `POST /topnerd2026/vote` — form fields `player` + `code`. Picks saves one car per request; field `slot` picks the category (0 daily driver, 1 sports car, 2 x-factor).
-  A successful picks POST renders the submitter's own cars back; public GETs never show them early.
-- `GET /img/:owner-:slot` — 404 for everyone until entries close, public afterwards.
+- `POST /topnerd2026/garage` (`player` + `code`) — sets an HttpOnly `garage` cookie with the player's token and 303s to the garage.
+  `POST /topnerd2026/vote` uses `player` + `code` directly.
+- `GET /topnerd2026/garage` (cookie) — the player's saved cars (`cars`, any number per category), add form and
+  "My entry" (one car per category, stored in `entries`). Actions, picks stage only: `POST .../garage/add`,
+  `.../garage/delete` (`car`), `.../garage/entry` (`slot0`..`slot2`). A set counts once all 3 entry slots are filled.
+- `GET /img/:carId` — owner (cookie) any time; everyone else only after entries close.
 - Tests: `test/code.test.ts` replaces `auth.test.ts`; `test/ideas.test.ts` covers the picker.
 
 ## Testing Requirements
