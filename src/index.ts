@@ -28,6 +28,7 @@ const player = (env: Env, token: string) =>
   env.DB.prepare("SELECT id, name, token FROM players WHERE token = ?").bind(token).first<Player>();
 const picksOf = async (env: Env, id: number) =>
   (await env.DB.prepare("SELECT * FROM picks WHERE player_id = ? ORDER BY slot").bind(id).all<Pick>()).results;
+const slotOf = (s: string | undefined) => SLOTS.find((i) => String(i) === s);
 
 // Complete sets in stable (player id) order; letters never reveal the owner.
 async function sets(env: Env) {
@@ -36,7 +37,7 @@ async function sets(env: Env) {
   ).all<Pick & { owner: string }>()).results;
   const byPlayer = new Map<number, (Pick & { owner: string })[]>();
   for (const r of rows) byPlayer.set(r.player_id, [...(byPlayer.get(r.player_id) ?? []), r]);
-  return [...byPlayer.entries()].map(([id, picks], i) => ({ id, owner: picks[0].owner, picks, letter: String.fromCharCode(65 + i) }));
+  return [...byPlayer.entries()].filter(([, picks]) => picks.length === SLOTS.length).map(([id, picks], i) => ({ id, owner: picks[0].owner, picks, letter: String.fromCharCode(65 + i) }));
 }
 
 function carList(picks: Pick[], token: string) {
@@ -52,16 +53,17 @@ function picksPage(me: Player, picks: Pick[]): Response {
     ? `<p>Total: <strong>${money(total)}</strong> vs ${money(CAP)} cap — <span class="${diff > 0 ? "over" : "under"}">${money(Math.abs(diff))} ${diff > 0 ? "over" : "under"}</span></p>`
     : "";
   const fields = SLOTS.map((i) => {
-    const p = picks[i];
-    return `<fieldset><legend>Car ${i + 1}</legend>
-<label>Name <input name="name${i}" required value="${esc(p?.name)}"></label>
-<label>Price (USD) <input name="price${i}" type="number" min="0" step="1" required value="${esc(p?.price)}"></label>
-<label>Listing URL (optional) <input name="url${i}" type="url" value="${esc(p?.url)}"></label>
-<label>Screenshot (image, max 5MB)${p ? " — leave empty to keep current" : ""} <input name="shot${i}" type="file" accept="image/*" ${p ? "" : "required"}></label>
-${p ? `<img src="/img/${me.id}-${i}/${esc(me.token)}" alt="current screenshot" loading="lazy">` : ""}</fieldset>`;
+    const p = picks.find((x) => x.slot === i);
+    return `<form method="post" action="/p/${esc(me.token)}/picks/${i}" enctype="multipart/form-data"><fieldset><legend>Car ${i + 1}${p ? "" : " — not saved yet"}</legend>
+<label>Name <input name="name" required value="${esc(p?.name)}"></label>
+<label>Price (USD) <input name="price" type="number" min="0" step="1" required value="${esc(p?.price)}"></label>
+<label>Listing URL (optional) <input name="url" type="url" value="${esc(p?.url)}"></label>
+<label>Screenshot (image, max 5MB)${p ? " — leave empty to keep current" : ""} <input name="shot" type="file" accept="image/*" ${p ? "" : "required"}></label>
+${p ? `<img src="/img/${me.id}-${i}/${esc(me.token)}" alt="current screenshot" loading="lazy">` : ""}
+<button>Save car ${i + 1}</button></fieldset></form>`;
   }).join("");
-  return page("Your picks", `<p>Hi ${esc(me.name)}. Pick 3 cars for sale totaling about ${money(CAP)}. Editable until ${fmtET(ENTRIES_CLOSE)}. Nobody sees your picks until then.</p>
-${summary}<form id="picks-form" method="post" action="/p/${esc(me.token)}/picks" enctype="multipart/form-data">${fields}<button>Save picks</button></form>`);
+  return page("Your picks", `<p>Hi ${esc(me.name)}. Pick 3 cars for sale totaling about ${money(CAP)}. Editable until ${fmtET(ENTRIES_CLOSE)}. Nobody sees your picks until then. Save each car separately; your set only counts once all 3 are saved.</p>
+${summary}${fields}`);
 }
 
 async function votingPage(env: Env, me: Player): Promise<Response> {
@@ -84,25 +86,22 @@ async function resultsPage(env: Env, me: Player): Promise<Response> {
   return page("Results", `<h2>${headline}</h2>` + ranked.map((s) => `<div class="set"><h2>Set ${s.letter}: ${esc(s.owner)} — ${s.votes} vote${s.votes === 1 ? "" : "s"}</h2>${carList(s.picks, me.token)}</div>`).join(""));
 }
 
-async function savePicks(env: Env, me: Player, form: FormData): Promise<Response> {
-  const existing = new Map((await picksOf(env, me.id)).map((p) => [p.slot, p]));
-  const rows = [];
-  for (const i of SLOTS) {
-    const name = String(form.get(`name${i}`) ?? "").trim();
-    const price = Number(form.get(`price${i}`));
-    const url = String(form.get(`url${i}`) ?? "").trim();
-    const shot = form.get(`shot${i}`);
-    const file = shot instanceof File && shot.size > 0 ? shot : null;
-    if (!name || !Number.isFinite(price) || price < 0 || String(form.get(`price${i}`) ?? "") === "") return text(`Car ${i + 1}: name and price are required`, 400);
-    if (url && !/^https?:\/\//i.test(url)) return text(`Car ${i + 1}: listing URL must start with http(s)://`, 400);
-    if (!file && !existing.has(i)) return text(`Car ${i + 1}: screenshot is required`, 400);
-    if (file && (!file.type.startsWith("image/") || file.size > MAX_SHOT)) return text(`Car ${i + 1}: screenshot must be an image up to 5MB`, 400);
-    rows.push({ i, name, price: Math.round(price), url: url || null, file });
-  }
-  for (const r of rows) if (r.file) await env.SHOTS.put(`${me.id}/${r.i}`, r.file.stream(), { httpMetadata: { contentType: r.file.type } });
-  await env.DB.batch(rows.map((r) => env.DB.prepare(
-    "INSERT OR REPLACE INTO picks (player_id, slot, name, url, price, image_key) VALUES (?, ?, ?, ?, ?, ?)",
-  ).bind(me.id, r.i, r.name, r.url, r.price, `${me.id}/${r.i}`)));
+async function saveCar(env: Env, me: Player, slot: number, form: FormData): Promise<Response> {
+  const name = String(form.get("name") ?? "").trim();
+  const rawPrice = String(form.get("price") ?? "");
+  const price = Number(rawPrice);
+  const url = String(form.get("url") ?? "").trim();
+  const shot = form.get("shot");
+  const file = shot instanceof File && shot.size > 0 ? shot : null;
+  const car = `Car ${slot + 1}`;
+  if (!name || rawPrice === "" || !Number.isFinite(price) || price < 0) return text(`${car}: name and price are required`, 400);
+  if (url && !/^https?:\/\//i.test(url)) return text(`${car}: listing URL must start with http(s)://`, 400);
+  const key = `${me.id}/${slot}`;
+  if (!file && !(await picksOf(env, me.id)).some((p) => p.slot === slot)) return text(`${car}: screenshot is required`, 400);
+  if (file && (!file.type.startsWith("image/") || file.size > MAX_SHOT)) return text(`${car}: screenshot must be an image up to 5MB`, 400);
+  if (file) await env.SHOTS.put(key, file.stream(), { httpMetadata: { contentType: file.type } });
+  await env.DB.prepare("INSERT OR REPLACE INTO picks (player_id, slot, name, url, price, image_key) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(me.id, slot, name, url || null, Math.round(price), key).run();
   return new Response(null, { status: 303 });
 }
 
@@ -122,7 +121,7 @@ async function admin(env: Env, origin: string, now: Date): Promise<Response> {
 
 export async function handle(req: Request, env: Env, now: Date): Promise<Response> {
   const url = new URL(req.url);
-  const [, kind, a, b] = url.pathname.split("/");
+  const [, kind, a, b, c] = url.pathname.split("/");
   const stage = stageAt(now);
 
   if (kind === "admin" && a && !b && req.method === "GET") {
@@ -149,9 +148,10 @@ export async function handle(req: Request, env: Env, now: Date): Promise<Respons
   }
   if (req.method !== "POST") return text("Not found", 404);
 
-  if (b === "picks") {
+  const slot = slotOf(c);
+  if (b === "picks" && slot !== undefined) {
     if (stage !== "picks") return text("Entries are closed", 403);
-    const res = await savePicks(env, me, await req.formData());
+    const res = await saveCar(env, me, slot, await req.formData());
     return res.status === 303 ? back : res;
   }
   if (b === "vote") {
