@@ -1,5 +1,6 @@
 {
   "name": "carnerdbuddies",
+  "assets": { "directory": "./public" },
   "main": "src/index.ts",
   "compatibility_date": "2026-08-15",
   "d1_databases": [
