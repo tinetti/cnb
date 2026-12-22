@@ -19,7 +19,7 @@ export function req(path: string, now: Date, init?: RequestInit): Promise<Respon
   return handle(new Request(`https://carnerdbuddies.com${path}`, init), env, now);
 }
 
-export const contest = (now: Date) => req("/contest", now).then((r) => r.text());
+export const contest = (now: Date) => req("/topnerd2026", now).then((r) => r.text());
 
 export function png(bytes = 10, type = "image/png"): File {
   return new File([new Uint8Array(bytes)], "shot.png", { type });
@@ -42,11 +42,11 @@ function auth(f: FormData, player: number, code: string | null) {
 }
 
 export function submitPicks(player: number, now = PICKS_TIME, form = picksForm(), code: string | null = CODE): Promise<Response> {
-  return req("/contest/picks", now, { method: "POST", body: auth(form, player, code) });
+  return req("/topnerd2026/picks", now, { method: "POST", body: auth(form, player, code) });
 }
 
 export function vote(player: number, target: number, now = VOTING_TIME, code: string | null = CODE): Promise<Response> {
   const f = new FormData();
   f.set("target", String(target));
-  return req("/contest/vote", now, { method: "POST", body: auth(f, player, code) });
+  return req("/topnerd2026/vote", now, { method: "POST", body: auth(f, player, code) });
 }

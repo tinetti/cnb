@@ -67,7 +67,7 @@ async function picksStage(env: Env): Promise<Response> {
 <div class="set"><h2>Need ideas?</h2><ul>${ideas.map((c) => `<li>${esc(c.name)} — ~${money(c.price)}</li>`).join("")}</ul>
 <p>Total ~${money(ideas.reduce((s, c) => s + c.price, 0))}. Reload for more.</p></div>
 <h2>Submit or update your picks</h2><p>Re-submit all 3 cars to change them.</p>
-<form id="picks-form" method="post" action="/contest/picks" enctype="multipart/form-data">${whoForm(all)}${fields}<button>Save picks</button></form>`);
+<form id="picks-form" method="post" action="/topnerd2026/picks" enctype="multipart/form-data">${whoForm(all)}${fields}<button>Save picks</button></form>`);
 }
 
 async function votingStage(env: Env): Promise<Response> {
@@ -77,7 +77,7 @@ async function votingStage(env: Env): Promise<Response> {
 <label><input type="radio" name="target" value="${s.id}" required> Vote for Set ${s.letter}</label></div>`).join("");
   return page("Vote", `<p>Vote for the best set (not your own). You can change your vote until ${fmtET(VOTES_CLOSE)}.</p>
 <h2>Who's voted</h2><ul>${all.map((p) => `<li>${esc(p.name)} — ${voted.has(p.id) ? "voted" : "not yet"}</li>`).join("")}</ul>
-<form method="post" action="/contest/vote">${body || "<p>No sets were submitted.</p>"}${whoForm(all)}<button>Save vote</button></form>`);
+<form method="post" action="/topnerd2026/vote">${body || "<p>No sets were submitted.</p>"}${whoForm(all)}<button>Save vote</button></form>`);
 }
 
 async function resultsStage(env: Env): Promise<Response> {
@@ -98,7 +98,7 @@ function savedPage(me: Player, picks: Pick[]): Response {
   return page("Picks saved", `<p>Saved, ${esc(me.name)}. You can re-submit until ${fmtET(ENTRIES_CLOSE)}.</p>
 ${picks.map((p) => `<div><h3>${esc(p.name)} — ${money(p.price)}</h3>${listing(p)}</div>`).join("")}
 <p>Total: <strong>${money(total)}</strong> vs ${money(CAP)} cap — <span class="${diff > 0 ? "over" : "under"}">${money(Math.abs(diff))} ${diff > 0 ? "over" : "under"}</span></p>
-<p><a href="/contest">Back to the contest</a></p>`);
+<p><a href="/topnerd2026">Back to the contest</a></p>`);
 }
 
 async function savePicks(env: Env, me: Player, form: FormData): Promise<Response> {
@@ -140,7 +140,7 @@ export async function handle(req: Request, env: Env, now: Date): Promise<Respons
     if (!obj) return text("Not found", 404);
     return new Response(obj.body, { headers: { "content-type": obj.httpMetadata?.contentType ?? "application/octet-stream", "cache-control": "public, max-age=300" } });
   }
-  if (kind !== "contest" || rest.length) return text("Not found", 404);
+  if (kind !== "topnerd2026" || rest.length) return text("Not found", 404);
 
   if (req.method === "GET" && !a) {
     if (stage === "picks") return picksStage(env);
@@ -163,7 +163,7 @@ export async function handle(req: Request, env: Env, now: Date): Promise<Respons
   if (!(await sets(env)).some((s) => s.id === target)) return text("Unknown set", 400);
   await env.DB.prepare("INSERT INTO votes (voter_id, target_id) VALUES (?, ?) ON CONFLICT(voter_id) DO UPDATE SET target_id = excluded.target_id")
     .bind(me.id, target).run();
-  return Response.redirect(`${url.origin}/contest`, 303);
+  return Response.redirect(`${url.origin}/topnerd2026`, 303);
 }
 
 export default { fetch: (r: Request, e: Env) => handle(r, e, new Date()) } satisfies ExportedHandler<Env>;

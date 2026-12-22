@@ -14,11 +14,11 @@ compared against two fixed deadlines (entries close 2026-12-27 23:59 ET = 2026-1
 votes close 2027-01-03 23:59 ET = 2027-01-04T04:59:00Z). The stage flips at exactly 23:59:00.000 ET.
 The request handler takes `now` as a parameter so tests can drive every stage.
 
-Update (shared code): there are no per-player links and no admin page. `/contest` is a public,
+Update (shared code): there are no per-player links and no admin page. `/topnerd2026` is a public,
 read-only, stage-aware view for everyone. Submitting picks or voting requires choosing your name
 from the player dropdown plus the shared group code, compared in constant time against the
 `GROUP_CODE` Worker secret (wrong/missing → 403, nothing saved; unknown player → 400). The static
-home page `public/index.html` stays at `/` and links to `/contest`. Players are still seeded by
+home page `public/index.html` stays at `/` and links to `/topnerd2026`. Players are still seeded by
 `scripts/seed.ts` (its `token` column is now unused).
 
 ## Decisions Considered and Rejected
@@ -85,10 +85,10 @@ home page `public/index.html` stays at `/` and links to `/contest`. Players are 
 
 ### Shared-code model (supersedes the token routes above)
 
-- `GET /contest` — picks stage: players + who submitted (no cars), "Need ideas?" box with 3 random
+- `GET /topnerd2026` — picks stage: players + who submitted (no cars), "Need ideas?" box with 3 random
   cars from `src/ideas.ts` totalling <= $150k, picks form. Voting: anonymous sets + who voted.
   Results: names, counts, co-champions.
-- `POST /contest/picks` / `POST /contest/vote` — form fields `player` + `code`; same rules as before.
+- `POST /topnerd2026/picks` / `POST /topnerd2026/vote` — form fields `player` + `code`; same rules as before.
   A successful picks POST renders the submitter's own cars back; public GETs never show them early.
 - `GET /img/:owner-:slot` — 404 for everyone until entries close, public afterwards.
 - Tests: `test/code.test.ts` replaces `auth.test.ts`; `test/ideas.test.ts` covers the picker.
