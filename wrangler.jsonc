@@ -1,0 +1,14 @@
+{
+  "name": "carnerdbuddies",
+  "assets": { "directory": "./public" },
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-15",
+  "d1_databases": [
+    { "binding": "DB", "database_name": "carnerdbuddies", "database_id": "e8424f4f-4279-4d09-90fe-e22fc1f17750" }
+  ],
+  "r2_buckets": [{ "binding": "SHOTS", "bucket_name": "carnerdbuddies-screenshots" }],
+  "routes": [
+    { "pattern": "carnerdbuddies.com", "custom_domain": true },
+    { "pattern": "www.carnerdbuddies.com", "custom_domain": true }
+  ]
+}
