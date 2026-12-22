@@ -1,0 +1,10 @@
+#!/bin/sh
+# Deploy every commit on main. Exports HEAD first: wrangler ships whatever is on disk, including uncommitted edits.
+[ "$(git branch --show-current)" = main ] || exit 0
+root=$(git rev-parse --show-toplevel)
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+git archive HEAD | tar -x -C "$tmp" &&
+  ln -s "$root/node_modules" "$tmp/node_modules" &&
+  (cd "$tmp" && npm run deploy) ||
+  { echo "DEPLOY FAILED: $(git rev-parse --short HEAD) is committed but not live. Fix, then: npm run deploy" >&2; exit 1; }

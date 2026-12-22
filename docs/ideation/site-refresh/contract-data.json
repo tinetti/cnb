@@ -1,0 +1,272 @@
+{
+  "projectName": "Car Nerd Buddies Site Refresh",
+  "slug": "site-refresh",
+  "date": "2026-12-21",
+  "status": "Approved",
+  "gates": {
+    "dimensions": [
+      {
+        "key": "problem",
+        "label": "Problem Clarity",
+        "status": "ready",
+        "evidence": "public/index.html still ships 'Buddy One' placeholder cards, the contest uses a separate unstyled page() template in src/index.ts, and car photos/videos/articles have no home on the site."
+      },
+      {
+        "key": "goals",
+        "label": "Goal Definition",
+        "status": "ready",
+        "evidence": "User chose: real content + one shared design, a single tagged public feed where group-code holders post photos/YouTube/article pins, poster-or-admin delete."
+      },
+      {
+        "key": "criteria",
+        "label": "Success Criteria",
+        "status": "ready",
+        "evidence": "Each goal maps to a vitest test under test/, a curl against the live domain, or a grep on public/index.html."
+      },
+      {
+        "key": "scope",
+        "label": "Scope Boundaries",
+        "status": "ready",
+        "evidence": "User put trivia out of scope, chose tags over boards, hand-edited home content over D1 profiles, and multi-file upload over a bulk script."
+      },
+      {
+        "key": "consistency",
+        "label": "Consistency",
+        "status": "ready",
+        "evidence": "Static home vs live pins strip resolved by client fetch of /feed.json; phone photo size vs 5MB contest cap resolved by a separate 15MB feed cap."
+      }
+    ]
+  },
+  "problem": [
+    "carnerdbuddies.com looks like a template: the home page has placeholder buddies, and the contest pages use a different bare-bones style. For a site run by a software engineer it should look finished.",
+    "The group's car photos sit unsorted in John's camera roll, and the videos and articles they share have nowhere to live. There's no shared place to collect them."
+  ],
+  "goals": [
+    "One shared stylesheet (public/site.css) styles the home page, the feed and the contest pages",
+    "Home page shows real buddies and their cars, with no placeholder text, plus a strip of the 6 latest pins",
+    "Public /feed shows a masonry wall of posts (image, YouTube embed or link card) filterable by tag",
+    "Anyone with the group code can post one or many images, or a link, with tags; the poster or the admin can delete a post"
+  ],
+  "successCriteria": [
+    {
+      "criterion": "Full test suite passes",
+      "check": {
+        "cmd": "npm test",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Feed tests cover upload, tags, delete auth, YouTube embed and OG card (incl. fallback)",
+      "check": {
+        "cmd": "for t in upload tag delete youtube og; do grep -q \"describe(\\\"$t\" test/feed.test.ts || exit 1; done && npx vitest run test/feed.test.ts",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Placeholders replaced by at least 3 real buddy cards",
+      "check": {
+        "cmd": "! grep -q \"Buddy One\" public/index.html && test $(grep -o \"class=\\\"card buddy\" public/index.html | wc -l) -ge 3",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Home has the latest-pins strip wired to /feed.json",
+      "check": {
+        "cmd": "grep -q \"id=\\\"pins\\\"\" public/index.html && grep -q /feed.json public/index.html",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Home drops inline styles for the shared stylesheet",
+      "check": {
+        "cmd": "! grep -q \"<style\" public/index.html && grep -q \"href=\\\"/site.css\\\"\" public/index.html",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Live feed and contest pages render the shared stylesheet (after deploy + remote migration)",
+      "check": {
+        "cmd": "curl -sf https://carnerdbuddies.com/feed | grep -q \"href=\\\"/site.css\\\"\" && curl -sf https://carnerdbuddies.com/topnerd2026 | grep -q \"href=\\\"/site.css\\\"\"",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Feed JSON is live and returns an array (smoke only)",
+      "check": {
+        "cmd": "curl -sf https://carnerdbuddies.com/feed.json | node -e \"let s='';process.stdin.on('data',d=>s+=d).on('end',()=>process.exit(Array.isArray(JSON.parse(s))?0:1))\"",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Site looks professional on John's phone and the real flow works",
+      "check": {
+        "judgment": "John opens home, /feed and /topnerd2026 on his phone, posts a batch of 10+ real photos, pins a YouTube and an article link, and deletes one of his posts"
+      }
+    }
+  ],
+  "scope": {
+    "mvp": [
+      {
+        "item": "public/site.css shared by home, feed and contest page() template",
+        "reason": "Consistent design is the 'professional' definition the user picked"
+      },
+      {
+        "item": "posts table (D1) + images in existing R2 bucket; GET /feed, GET /feed.json, GET /feed/img/:id, POST /feed, POST /feed/:id/delete",
+        "reason": "Core pin board"
+      },
+      {
+        "item": "Multi-select image upload (15MB each); client sends one POST per file so batches never hit the 100MB request cap",
+        "reason": "How John's phone photos get in"
+      },
+      {
+        "item": "YouTube embed; other links get an OpenGraph title/image card fetched once when pinned (3s timeout, falls back to plain link card, no retries; tests stub fetch)",
+        "reason": "User-chosen link rendering"
+      },
+      {
+        "item": "Tags on posts with ?tag= filter",
+        "reason": "User chose one tagged feed"
+      },
+      {
+        "item": "Delete by poster (group code + name) or ADMIN_CODE secret; admin path rejects when ADMIN_CODE is unset",
+        "reason": "User-chosen moderation"
+      },
+      {
+        "item": "Real buddy/car content in public/index.html + latest-6 pins strip via /feed.json",
+        "reason": "Removes placeholders"
+      }
+    ],
+    "outOfScope": [
+      {
+        "item": "Text-message trivia",
+        "reason": "Privacy risk on a public repo/site; needs LLM or hand authoring"
+      },
+      {
+        "item": "Boards / per-user collections",
+        "reason": "User chose a single tagged feed"
+      },
+      {
+        "item": "Individual accounts / public contributions",
+        "reason": "Group code model kept"
+      },
+      {
+        "item": "Bulk upload script",
+        "reason": "Multi-file picker covers it"
+      },
+      {
+        "item": "Instagram/TikTok/X embeds",
+        "reason": "YouTube + OG card chosen"
+      },
+      {
+        "item": "D1-backed editable profiles",
+        "reason": "Hand-edited HTML chosen"
+      }
+    ],
+    "full": [],
+    "stretch": [],
+    "future": [
+      "Text-message trivia (needs a privacy decision first)"
+    ]
+  },
+  "decisions": [
+    {
+      "decision": "Public viewing, group-code posting",
+      "rejected": "Fully private / fully public with accounts",
+      "reason": "Matches existing contest auth; no moderation system needed"
+    },
+    {
+      "decision": "Single tagged feed",
+      "rejected": "Boards per person",
+      "reason": "One table, smallest useful Pinterest"
+    },
+    {
+      "decision": "Trivia out of scope",
+      "rejected": "Later phase or MVP",
+      "reason": "Private messages on a public repo; LLM/hand authoring cost"
+    },
+    {
+      "decision": "Professional = real content + one stylesheet",
+      "rejected": "Portfolio showcase / full rebrand",
+      "reason": "Smallest change that removes the template look"
+    },
+    {
+      "decision": "Multi-file upload in the feed form",
+      "rejected": "Local bulk script",
+      "reason": "One upload path for everyone; John curates an album in Photos"
+    },
+    {
+      "decision": "YouTube embed + OG card",
+      "rejected": "Plain links / embed every platform",
+      "reason": "Covers the common case; one fetch at pin time"
+    },
+    {
+      "decision": "Poster or admin deletes",
+      "rejected": "Admin only / no deletes",
+      "reason": "Buddies fix their own mistakes"
+    },
+    {
+      "decision": "Hand-edited home HTML with client-fetched pins strip",
+      "rejected": "D1 profiles / worker-rendered home",
+      "reason": "Home stays a static asset"
+    },
+    {
+      "decision": "Provision ADMIN_CODE (Env, vitest binding, wrangler secret) and apply remote migration before the feed commit",
+      "rejected": "Ship feed code and set up secret/migration afterward",
+      "reason": "Critic: every commit deploys immediately, so admin delete and /feed would be broken live"
+    },
+    {
+      "decision": "One POST per file from the client",
+      "rejected": "All selected files in one multipart POST",
+      "reason": "Critic: Workers 100MB body cap breaks a batch of 7+ phone photos"
+    },
+    {
+      "decision": "OG fetch: 3s timeout, plain-card fallback, stubbed in tests",
+      "rejected": "Unbounded fetch hitting the network in tests",
+      "reason": "Critic: external sites fail/block; tests must be hermetic"
+    },
+    {
+      "decision": "Positive structural checks (buddy card count, pins id, rendered site.css link)",
+      "rejected": "Negated grep / any-mention grep",
+      "reason": "Critic: original checks could pass without the work being done"
+    }
+  ],
+  "execution": {
+    "strategy": "Sequential",
+    "phases": [
+      {
+        "title": "Shared design",
+        "risk": "low",
+        "blocking": true,
+        "specPath": "docs/ideation/site-refresh/spec-phase-1.md",
+        "notes": "public/site.css; home and page() template link it; drop inline styles"
+      },
+      {
+        "title": "Feed",
+        "risk": "medium",
+        "blocking": true,
+        "specPath": "docs/ideation/site-refresh/spec-phase-2.md",
+        "notes": "BEFORE committing: John runs `npx wrangler secret put ADMIN_CODE` and `npx wrangler d1 migrations apply carnerdbuddies --remote`. Adds ADMIN_CODE to Env and vitest.config.ts bindings; migration 0003_posts; routes, per-file upload, YouTube/OG with fetch stub, tags, delete, tests",
+        "prereqs": [
+          "Shared design"
+        ]
+      },
+      {
+        "title": "Content from John",
+        "kind": "gate",
+        "risk": "low",
+        "blocking": true,
+        "notes": "John supplies buddy names, cars and a photo each"
+      },
+      {
+        "title": "Home content + pins strip",
+        "risk": "low",
+        "blocking": false,
+        "specPath": "docs/ideation/site-refresh/spec-phase-3.md",
+        "notes": "Replace placeholders; fetch /feed.json latest 6",
+        "prereqs": [
+          "Feed",
+          "Content from John"
+        ]
+      }
+    ]
+  }
+}
