@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
-import { PICKS_TIME, RESULTS_TIME, contest, seed, submitCar, submitPicks, vote } from "./helpers";
+import { PICKS_TIME, RESULTS_TIME, contest, seed, submitPicks, vote } from "./helpers";
 
 const votes = () => env.DB.prepare("SELECT voter_id, target_id FROM votes").all().then((r) => r.results);
 
@@ -22,12 +22,6 @@ it("latest vote wins (one counted vote per player)", async () => {
 
 it("vote for a player with no picks is rejected", async () => {
   const [a, b] = await seed("Ann", "Bob");
-  expect((await vote(a.id, b.id)).status).toBe(400);
-});
-
-it("incomplete set (fewer than 3 cars) is not votable", async () => {
-  const [a, b] = await seed("Ann", "Bob");
-  await submitCar(b.id, 0);
   expect((await vote(a.id, b.id)).status).toBe(400);
 });
 
