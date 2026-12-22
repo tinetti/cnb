@@ -5,65 +5,37 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Car Nerd Buddies</title>
 <meta name="description" content="A few friends who talk about cars way too much.">
-<style>
-  :root { --bg:#111; --fg:#f2efe9; --muted:#9a958c; --accent:#ff5a1f; --card:#1b1b1b; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:17px/1.6 system-ui, sans-serif; }
-  a { color:var(--accent); }
-  header, main, footer { max-width:960px; margin:0 auto; padding:0 1.25rem; }
-  header { display:flex; justify-content:space-between; align-items:center; padding-top:1.25rem; }
-  .logo { font-weight:800; letter-spacing:.08em; text-transform:uppercase; text-decoration:none; color:var(--fg); }
-  .logo span { color:var(--accent); }
-  nav a { margin-left:1.25rem; color:var(--muted); text-decoration:none; }
-  nav a:hover, nav a:focus { color:var(--fg); }
-  .hero { padding:5rem 0 4rem; border-bottom:4px solid var(--accent); }
-  .hero h1 { font-size:clamp(2.5rem, 8vw, 5rem); line-height:1; margin:0 0 1rem; font-weight:900; text-transform:uppercase; }
-  .hero p { font-size:1.25rem; color:var(--muted); max-width:36ch; margin:0; }
-  section { padding:3rem 0; }
-  h2 { text-transform:uppercase; letter-spacing:.06em; font-size:1rem; color:var(--accent); }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:1rem; }
-  .card { background:var(--card); padding:1.25rem; border-left:3px solid var(--accent); }
-  .card h3 { margin:0 0 .25rem; }
-  .card p { margin:0; color:var(--muted); }
-  .contest { display:block; margin:1.5rem 0 0; padding:1.25rem; text-align:center; background:var(--accent); color:#111; font-size:clamp(1.5rem, 5vw, 2.5rem); font-weight:900; text-transform:uppercase; text-decoration:none; border-radius:8px; }
-  .contest:hover, .contest:focus { background:var(--fg); }
-  footer { padding:2rem 1.25rem 3rem; color:var(--muted); font-size:.9rem; }
-</style>
+<link rel="preload" href="/fonts/knewave.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
 </head>
 <body>
-<header>
-  <a class="logo" href="/">Car Nerd <span>Buddies</span></a>
-  <nav aria-label="Main">
-    <a href="/topnerd2026">Top Car Nerd 2026</a>
-    <a href="#garage">Garage</a>
-    <a href="#what">What we do</a>
-  </nav>
-</header>
-
-<main>
-  <a class="contest" href="/topnerd2026">Top Car Nerd 2026</a>
+<header class="lot">
+  <div class="bar">
+    <a class="home" href="/">Car Nerd Buddies</a>
+    <nav aria-label="Main">
+      <a href="/">Home</a>
+      <a href="/feed">Feed</a>
+      <a href="/topnerd2026">Top Car Nerd 2026</a>
+      <a href="#what">What we do</a>
+    </nav>
+  </div>
   <div class="hero">
     <h1>Car Nerd Buddies</h1>
     <p>A few friends who talk about cars way too much. Now we have a website about it.</p>
     <p><a href="/topnerd2026">Top Car Nerd 2026: pick 3 cars for $150k &rarr;</a></p>
   </div>
+  <div class="hood"></div>
+</header>
+
+<main>
+  <a class="contest" href="/topnerd2026">Top Car Nerd 2026</a>
 
   <section id="what">
     <h2>What we do</h2>
-    <div class="grid">
+    <div class="row">
       <div class="card"><h3>Wrench</h3><p>Weekend projects, busted knuckles, and that one bolt nobody can reach.</p></div>
       <div class="card"><h3>Drive</h3><p>Back roads, early mornings, and finding the best diner on the way.</p></div>
       <div class="card"><h3>Argue</h3><p>Manual vs. auto, the greatest engine ever made, and whether a wagon counts as a sports car (it does).</p></div>
-    </div>
-  </section>
-
-  <section id="garage">
-    <h2>The garage</h2>
-    <!-- Replace with each buddy and their car -->
-    <div class="grid">
-      <div class="card"><h3>Buddy One</h3><p>Year Make Model — the daily that is also the project.</p></div>
-      <div class="card"><h3>Buddy Two</h3><p>Year Make Model — mostly on jack stands.</p></div>
-      <div class="card"><h3>Buddy Three</h3><p>Year Make Model — the sensible one. Allegedly.</p></div>
     </div>
   </section>
 </main>

@@ -1,0 +1,88 @@
+@font-face { font-family: Barlow; font-weight: 400; font-display: swap; src: url(/fonts/barlow-400.woff2) format("woff2"); }
+@font-face { font-family: Barlow; font-weight: 600; font-display: swap; src: url(/fonts/barlow-600.woff2) format("woff2"); }
+@font-face { font-family: Barlow; font-weight: 700; font-display: swap; src: url(/fonts/barlow-700.woff2) format("woff2"); }
+@font-face { font-family: Knewave; font-display: swap; src: url(/fonts/knewave.woff2) format("woff2"); }
+
+:root {
+  --sky: #a9dbf7; --glass: #12303f; --paint: #ffee32; --body: #d8232a; --concrete: #e6eaec; --white: #fff;
+  --blue: #1f5fbf; --line: #7d909b;
+  --painted: Knewave, "Arial Black", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--concrete); color: var(--glass); font: 1.125rem/1.5 Barlow, system-ui, sans-serif; }
+a { color: inherit; text-underline-offset: .15em; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+
+/* The car: pennants, windshield, hood */
+.lot { background: var(--sky); overflow: hidden; }
+.bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.5rem; max-width: 62rem; margin: 0 auto; padding: .75rem 1.25rem .25rem; }
+.bar a { display: inline-block; padding: .4rem 0; text-decoration: none; }
+.bar a:hover { text-decoration: underline; }
+.home { font-weight: 700; }
+nav { display: flex; flex-wrap: wrap; gap: 0 1.25rem; font-weight: 600; }
+.pennants { display: block; width: 100%; min-width: 60rem; height: 4rem; }
+.car { position: relative; width: min(100% - 1.5rem, 50rem); margin: 0 auto; }
+.shell { position: absolute; inset: 0; width: 100%; height: 100%; }
+.glass { position: relative; padding: 3rem 15% 3.5rem; color: var(--white); text-align: center; }
+.glass h1 { margin: 0; font: 400 clamp(1.35rem, 4.5vw, 2.5rem)/1.1 var(--painted); }
+.glass p { margin: .5rem auto 0; max-width: 34ch; font-weight: 600; text-wrap: balance; }
+.glass .price, .glass .shout { max-width: none; margin: .15em 0; color: var(--paint); font: 400 clamp(2.25rem, 12.5vw, 6.75rem)/1 var(--painted); transform: rotate(-3deg); }
+.glass .shout { font-size: clamp(1.75rem, 7vw, 4rem); line-height: 1.1; overflow-wrap: anywhere; }
+.hood { position: relative; height: 3.5rem; width: min(100%, 62rem); margin: -1px auto 0; background: var(--body); border-radius: 3rem 3rem 0 0 / 2.5rem 2.5rem 0 0; }
+.hood::before, .hood::after { content: ""; position: absolute; bottom: .6rem; width: 2.1rem; aspect-ratio: 1; border-radius: 50%; background: var(--white); border: 4px solid var(--glass); }
+.hood::before { left: 1.75rem; } .hood::after { right: 1.75rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .price, .shout { animation: brush .9s .15s cubic-bezier(.6, 0, .3, 1) both; }
+  @keyframes brush { from { clip-path: inset(-20% 100% -20% -5%); } to { clip-path: inset(-20% -5% -20% -5%); } }
+}
+
+/* Home */
+.hero { max-width: 62rem; margin: 0 auto; padding: 2.5rem 1.25rem 3rem; }
+.hero h1 { margin: 0; font: 400 clamp(2.75rem, 11vw, 6.5rem)/1 var(--painted); }
+.hero p { margin: 1rem 0 0; max-width: 36ch; font-size: 1.25rem; font-weight: 600; }
+.contest { display: block; padding: 1.1rem 1.25rem 1.25rem; text-align: center; color: var(--paint); background: var(--glass); font: 400 clamp(1.6rem, 6vw, 2.75rem)/1.15 var(--painted); text-decoration: none; border-radius: 4px; }
+.contest:hover { color: var(--glass); background: var(--paint); }
+.card { padding: 1.25rem; background: var(--white); border-radius: 4px; }
+.card p { margin: .25rem 0 0; }
+
+/* Content */
+main { max-width: 62rem; margin: 0 auto; padding: 2rem 1.25rem 5rem; }
+main > p { max-width: 62ch; }
+h2 { margin: 3rem 0 .75rem; font: 400 clamp(1.6rem, 4vw, 2.1rem)/1.15 var(--painted); }
+main > h2:first-child { margin-top: 0; }
+h3 { margin: 0; font-size: 1.25rem; line-height: 1.25; overflow-wrap: anywhere; }
+
+.narrow { max-width: 32rem; }
+fieldset { margin: 0 0 1.25rem; padding: 0; border: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: .5rem; font-size: 1.25rem; font-weight: 700; }
+label { display: block; margin: 0 0 1rem; font-weight: 600; }
+input:not([type=radio]), select { display: block; width: 100%; margin-top: .25rem; padding: .65rem .75rem; font: inherit; font-weight: 400; color: inherit; background: var(--white); border: 2px solid var(--line); border-radius: 4px; }
+input[type=radio] { width: 1.25rem; height: 1.25rem; margin: 0; flex: none; accent-color: var(--glass); }
+button { padding: .8rem 1.4rem; font: 700 1.125rem/1.2 Barlow, system-ui, sans-serif; color: var(--white); background: var(--glass); border: 0; border-radius: 4px; cursor: pointer; }
+button:hover { color: var(--glass); background: var(--paint); }
+button.quiet { padding: .5rem 0; font-weight: 600; font-size: 1rem; color: var(--glass); background: none; text-decoration: underline; }
+button.quiet:hover { color: #a5141a; }
+
+.row { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 1.5rem; margin: 0; padding: 0; list-style: none; }
+.sticker { display: block; padding: .3rem .75rem .4rem; background: var(--glass); color: var(--paint); font: 400 1.9rem/1.2 var(--painted); }
+.listing .shot { display: block; background: var(--white); }
+.listing img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: contain; }
+.sticker + h3 { margin-top: .6rem; }
+.listing p { margin: .1rem 0 0; }
+
+.set { margin: 0 0 3.5rem; }
+.set h2 { margin-top: 0; }
+.choice { display: flex; align-items: center; gap: .7rem; margin: 1.25rem 0 0; padding: .85rem 1rem; background: var(--white); border: 2px solid var(--line); border-radius: 4px; cursor: pointer; overflow-wrap: anywhere; }
+.choice + .choice { margin-top: .5rem; }
+.choice:hover { border-color: var(--glass); }
+.choice:has(:checked) { background: var(--paint); border-color: var(--glass); }
+fieldset .choice { margin-top: 0; }
+
+.roster { columns: 14rem; padding: 0; margin: 0; list-style: none; }
+.roster li { break-inside: avoid; padding: .2rem 0; }
+.roster li::before { content: ""; display: inline-block; width: .8rem; height: .95rem; margin-right: .6rem; clip-path: polygon(0 0, 100% 0, 50% 100%); background: var(--line); }
+.roster .done { font-weight: 700; }
+.roster .done::before { background: var(--body); }
+
+footer { max-width: 62rem; margin: 0 auto; padding: 0 1.25rem 3rem; font-size: 1rem; }

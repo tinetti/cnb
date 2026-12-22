@@ -41,3 +41,9 @@ it("results view reveals names after votes close", async () => {
   await submitPicks(b.id);
   expect(await contest(RESULTS_TIME)).toMatch(/Set A: Bob/);
 });
+
+it("contest page links the shared stylesheet and nav", async () => {
+  const html = await contest(PICKS_TIME);
+  expect(html).toContain('href="/site.css"');
+  expect(html).toMatch(/<nav aria-label="Main">.*href="\/".*href="\/feed".*href="\/topnerd2026"/s);
+});

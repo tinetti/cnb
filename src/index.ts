@@ -12,16 +12,32 @@ const esc = (s: unknown) =>
 const fmtET = (d: Date) => d.toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }) + " ET";
 const text = (body: string, status: number) => new Response(body, { status });
 
-function page(title: string, body: string, status = 200): Response {
+const PENNANTS = Array.from({ length: 24 }, (_, i) => {
+  const [x, sag] = [i * 50 + 9, (k: number) => 6 + 104 * ((k % 300) / 300) * (1 - (k % 300) / 300)];
+  return `<path fill="${["#d8232a", "#ffee32", "#fff", "#1f5fbf"][i % 4]}" d="M${x} ${sag(x)}L${x + 32} ${sag(x + 32)}L${x + 16} ${sag(x + 16) + 32}Z"/>`;
+}).join("");
+
+// `glass` is painted on the windshield: the one number or name that matters on this page.
+function page(title: string, glass: string, body: string, status = 200): Response {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}</title><style>
-body{font-family:system-ui,sans-serif;max-width:40rem;margin:0 auto;padding:1rem;line-height:1.4}
-fieldset,.set{border:1px solid #ccc;border-radius:8px;padding:.75rem;margin:0 0 1rem}
-label{display:block;margin:.4rem 0}input:not([type=radio]){width:100%;box-sizing:border-box;padding:.5rem;font-size:1rem}
-button{padding:.75rem 1.25rem;font-size:1rem}img{max-width:100%;border-radius:6px}.over{color:#b00}.under{color:#070}
-</style></head><body><h1>Top Car Nerd 2026</h1>${body}</body></html>`;
+<title>${esc(title)}</title><link rel="preload" href="/fonts/knewave.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site.css"></head><body>
+<header class="lot"><div class="bar"><a class="home" href="/">Car Nerd Buddies</a>
+<nav aria-label="Main"><a href="/">Home</a><a href="/feed">Feed</a><a href="/topnerd2026">Top Car Nerd 2026</a></nav></div>
+<svg class="pennants" viewBox="0 0 1200 68" preserveAspectRatio="none" aria-hidden="true">${PENNANTS}<path fill="none" stroke="#12303f" stroke-width="2" d="M0 6Q150 58 300 6Q450 58 600 6Q750 58 900 6Q1050 58 1200 6"/></svg>
+<div class="car"><svg class="shell" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+<path fill="#d8232a" d="M12 5Q13 1 18 1Q50 -1 82 1Q87 1 88 5L100 100H0Z"/>
+<path fill="#12303f" d="M16 9Q16.5 6 19 6Q50 4 81 6Q83.5 6 84 9L94.5 90Q95 94 92 94Q50 98 8 94Q5 94 5.5 90Z"/>
+<path fill="#fff" opacity=".07" d="M27 5.5H39L27 95.5H11ZM43 5.2H46L35 96H31Z"/>
+<path fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke" d="M20 97L45 90M55 97L80 90"/></svg>
+<div class="glass"><h1>Top Car Nerd 2026</h1>${glass}</div></div><div class="hood"></div></header>
+<main>${body}</main>
+<footer>&copy; 2026 Car Nerd Buddies. Built by friends, powered by octane.</footer></body></html>`;
   return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8" } });
 }
+
+// Going back keeps what was typed; pass retry = false when that form is no longer usable.
+const fail = (message: string, status: number, retry = true) =>
+  page(message, `<p class="shout">Hold on</p>`, `<h2>${esc(message)}</h2><p><a href="/topnerd2026"${retry ? ` onclick="history.back();return false"` : ""}>${retry ? "Go back and fix it" : "See the contest"}</a></p>`, status);
 
 type Player = { id: number; name: string };
 type Car = { id: number; player_id: number; slot: number; name: string; url: string | null; price: number; image_key: string };
@@ -43,8 +59,11 @@ async function sets(env: Env) {
 }
 
 const listing = (p: Car) => (p.url ? `<p><a href="${esc(p.url)}" rel="noopener noreferrer" target="_blank">Listing</a></p>` : "");
-const carList = (picks: Car[]) => picks.map((p) => `<div><h3>${CATEGORIES[p.slot]}: ${esc(p.name)} — ${money(p.price)}</h3>
-<img src="/img/${p.id}" alt="${esc(p.name)} listing screenshot" loading="lazy">${listing(p)}</div>`).join("");
+const carItem = (p: Car, extra = "") => `<li class="listing"><a class="shot" href="/img/${p.id}"><img src="/img/${p.id}" alt="${esc(p.name)} listing screenshot" loading="lazy"></a>
+<span class="sticker">${money(p.price)}</span><h3>${esc(p.name)}</h3><p>${CATEGORIES[p.slot]}</p>${listing(p)}${extra}</li>`;
+const carList = (picks: Car[]) => `<ul class="row">${picks.map((p) => carItem(p)).join("")}</ul>`;
+const roster = (all: Player[], done: Set<number>, verb: string) =>
+  `<ul class="roster">${all.map((p) => `<li${done.has(p.id) ? ' class="done"' : ""}>${esc(p.name)}, ${done.has(p.id) ? verb : "not yet"}</li>`).join("")}</ul>`;
 
 function whoForm(all: Player[]) {
   return `<fieldset><legend>Who are you?</legend>
@@ -57,22 +76,23 @@ async function picksStage(env: Env): Promise<Response> {
   const done = new Set((await env.DB.prepare("SELECT player_id FROM entries GROUP BY player_id HAVING COUNT(*) = 3").all<{ player_id: number }>())
     .results.map((r) => r.player_id));
   const ideas = pickIdeas();
-  return page("Top Car Nerd 2026", `<p>Pick 3 cars for sale (a daily driver, a sports car and an x-factor) totaling about ${money(CAP)}. Entries close ${fmtET(ENTRIES_CLOSE)}. Nobody sees anyone's cars until then.</p>
-<h2>Who's in</h2><ul>${all.map((p) => `<li>${esc(p.name)} — ${done.has(p.id) ? "submitted" : "not yet"}</li>`).join("")}</ul>
-<div class="set"><h2>Need ideas?</h2><ul>${ideas.map((c) => `<li>${esc(c.name)} — ~${money(c.price)}</li>`).join("")}</ul>
-<p>Total ~${money(ideas.reduce((s, c) => s + c.price, 0))}. Reload for more.</p></div>
-<h2>Your garage</h2><p>Save as many candidates as you like, then pick one per category as your entry. Your set counts once all 3 are chosen.</p>
-<form id="picks-form" method="post" action="/topnerd2026/garage">${whoForm(all)}<button>Save a candidate to my garage</button></form>`);
+  return page("Top Car Nerd 2026", `<p class="price">${money(CAP)}</p><p>Buys 3 cars: a daily driver, a sports car and an x-factor.</p>`,
+    `<h2>Your garage</h2><p>Find cars for sale that total about ${money(CAP)}. Save as many candidates as you like, then pick one per category as your entry. Your set counts once all 3 are chosen.</p>
+<p>Entries close ${fmtET(ENTRIES_CLOSE)}. Nobody sees anyone's cars until then.</p>
+<form class="narrow" id="picks-form" method="post" action="/topnerd2026/garage">${whoForm(all)}<button>Save a candidate to my garage</button></form>
+<h2>Need ideas?</h2><ul class="row">${ideas.map((c) => `<li><span class="sticker">${money(c.price)}</span><h3>${esc(c.name)}</h3></li>`).join("")}</ul>
+<p>Roughly ${money(ideas.reduce((s, c) => s + c.price, 0))} for all three. Reload the page for three more.</p>
+<h2>Who's in</h2>${roster(all, done, "submitted")}`);
 }
 
 async function votingStage(env: Env): Promise<Response> {
   const [all, list] = [await players(env), await sets(env)];
   const voted = new Set((await env.DB.prepare("SELECT voter_id FROM votes").all<{ voter_id: number }>()).results.map((r) => r.voter_id));
-  const body = list.map((s) => `<div class="set"><h2>Set ${s.letter}</h2>${carList(s.picks)}
-<label><input type="radio" name="target" value="${s.id}" required> Vote for Set ${s.letter}</label></div>`).join("");
-  return page("Vote", `<p>Vote for the best set (not your own). You can change your vote until ${fmtET(VOTES_CLOSE)}.</p>
-<h2>Who's voted</h2><ul>${all.map((p) => `<li>${esc(p.name)} — ${voted.has(p.id) ? "voted" : "not yet"}</li>`).join("")}</ul>
-<form method="post" action="/topnerd2026/vote">${body || "<p>No sets were submitted.</p>"}${whoForm(all)}<button>Save vote</button></form>`);
+  const body = list.map((s) => `<section class="set"><h2>Set ${s.letter}</h2>${carList(s.picks)}
+<label class="choice"><input type="radio" name="target" value="${s.id}" required> Vote for Set ${s.letter}</label></section>`).join("");
+  return page("Vote", `<p class="shout">Pick a set</p><p>Vote for the best one that isn't yours. You can change your vote until ${fmtET(VOTES_CLOSE)}.</p>`,
+    `<form method="post" action="/topnerd2026/vote">${body ? `${body}<div class="narrow">${whoForm(all)}<button>Save vote</button></div>` : "<p>No sets were submitted.</p>"}</form>
+<h2>Who's voted</h2>${roster(all, voted, "voted")}`);
 }
 
 async function resultsStage(env: Env): Promise<Response> {
@@ -82,8 +102,8 @@ async function resultsStage(env: Env): Promise<Response> {
   const ranked = all.map((s) => ({ ...s, votes: counts.get(s.id) ?? 0 })).sort((a, b) => b.votes - a.votes);
   const top = ranked[0]?.votes ?? 0;
   const champs = ranked.filter((s) => top > 0 && s.votes === top).map((s) => esc(s.owner));
-  const headline = champs.length > 1 ? `Co-champions: ${champs.join(" &amp; ")}` : champs.length ? `Top Car Nerd 2026: ${champs[0]}` : "No votes were cast.";
-  return page("Results", `<h2>${headline}</h2>` + ranked.map((s) => `<div class="set"><h2>Set ${s.letter}: ${esc(s.owner)} — ${s.votes} vote${s.votes === 1 ? "" : "s"}</h2>${carList(s.picks)}</div>`).join(""));
+  const headline = champs.length > 1 ? `Co-champions: ${champs.join(" &amp; ")}` : champs.length ? `Winner: ${champs[0]}` : "No votes were cast";
+  return page("Results", `<p class="shout">${headline}</p>`, ranked.map((s) => `<section class="set"><h2>Set ${s.letter}: ${esc(s.owner)}, ${s.votes} vote${s.votes === 1 ? "" : "s"}</h2>${carList(s.picks)}</section>`).join(""));
 }
 
 // Private to the cookie holder; never on a public page.
@@ -95,37 +115,35 @@ async function garagePage(env: Env, me: Player): Promise<Response> {
   const diff = total - CAP;
   const missing = SLOTS.filter((i) => !entry.some((p) => p.slot === i)).map((i) => CATEGORIES[i].toLowerCase());
   const inSlot = (i: number) => cars.filter((c) => c.slot === i);
-  const garage = SLOTS.map((i) => `<h3>${CATEGORIES[i]}</h3>${inSlot(i).map((c) => `<div class="set"><strong>${esc(c.name)} — ${money(c.price)}</strong>
-<img src="/img/${c.id}" alt="${esc(c.name)} listing screenshot" loading="lazy">${listing(c)}
-<form method="post" action="/topnerd2026/garage/delete"><input type="hidden" name="car" value="${c.id}"><button>Delete</button></form></div>`).join("") || "<p>None yet.</p>"}`).join("");
+  const garage = cars.length ? `<ul class="row">${cars.map((c) => carItem(c, `<form method="post" action="/topnerd2026/garage/delete"><input type="hidden" name="car" value="${c.id}"><button class="quiet" aria-label="Delete ${esc(c.name)}">Delete</button></form>`)).join("")}</ul>` : "<p>Nothing saved yet. Add your first candidate above.</p>";
   const entryForm = SLOTS.map((i) => `<fieldset><legend>${CATEGORIES[i]}</legend>
-<label><input type="radio" name="slot${i}" value=""${inSlot(i).some((c) => chosen.has(c.id)) ? "" : " checked"}> None</label>
-${inSlot(i).map((c) => `<label><input type="radio" name="slot${i}" value="${c.id}"${chosen.has(c.id) ? " checked" : ""}> ${esc(c.name)} — ${money(c.price)}</label>`).join("")}</fieldset>`).join("");
-  return page("My garage", `<p>Hi ${esc(me.name)}. You can change your garage and entry until ${fmtET(ENTRIES_CLOSE)}. <a href="/topnerd2026">Back to the contest</a></p>
-<h2>My entry</h2><form method="post" action="/topnerd2026/garage/entry">${entryForm}<button>Save entry</button></form>
-<p>Total: <strong>${money(total)}</strong> vs ${money(CAP)} cap — <span class="${diff > 0 ? "over" : "under"}">${money(Math.abs(diff))} ${diff > 0 ? "over" : "under"}</span>${missing.length ? `. Still needed: ${missing.join(", ")}.` : ""}</p>
-<h2>Add a candidate</h2><form method="post" action="/topnerd2026/garage/add" enctype="multipart/form-data"><fieldset>
+<label class="choice"><input type="radio" name="slot${i}" value=""${inSlot(i).some((c) => chosen.has(c.id)) ? "" : " checked"}> None</label>
+${inSlot(i).map((c) => `<label class="choice"><input type="radio" name="slot${i}" value="${c.id}"${chosen.has(c.id) ? " checked" : ""}> ${esc(c.name)}, ${money(c.price)}</label>`).join("")}</fieldset>`).join("");
+  return page("My garage", `<p class="price">${money(total)}</p><p>${diff === 0 ? "Right on" : `${money(Math.abs(diff))} ${diff > 0 ? "over" : "under"}`} the ${money(CAP)} cap${missing.length ? `. Still needed: ${missing.join(", ")}.` : ""}</p>`,
+    `<p>Hi ${esc(me.name)}. You can change your garage and entry until ${fmtET(ENTRIES_CLOSE)}. <a href="/topnerd2026">Back to the contest</a></p>
+<h2>My entry</h2><form method="post" action="/topnerd2026/garage/entry"><div class="row">${entryForm}</div><button>Save entry</button></form>
+<h2>Add a candidate</h2><form class="narrow" method="post" action="/topnerd2026/garage/add" enctype="multipart/form-data">
 <label>Category <select name="slot" required><option value="">Choose…</option>${SLOTS.map((i) => `<option value="${i}">${CATEGORIES[i]}</option>`).join("")}</select></label>
 <label>Name <input name="name" required></label>
 <label>Price (USD) <input name="price" type="number" min="0" step="1" required></label>
 <label>Listing URL (optional) <input name="url" type="url"></label>
-<label>Screenshot (image, max 5MB) <input name="shot" type="file" accept="image/*" required></label></fieldset><button>Save to garage</button></form>
+<label>Screenshot (image, max 5MB) <input name="shot" type="file" accept="image/*" required></label><button>Save to garage</button></form>
 <h2>My garage</h2>${garage}`);
 }
 
 async function addCar(env: Env, me: Player, form: FormData): Promise<Response | null> {
   const slot = slotOf(form.get("slot"));
-  if (slot === undefined) return text("Choose a category", 400);
+  if (slot === undefined) return fail("Choose a category", 400);
   const name = String(form.get("name") ?? "").trim();
   const rawPrice = String(form.get("price") ?? "");
   const price = Number(rawPrice);
   const url = String(form.get("url") ?? "").trim();
   const shot = form.get("shot");
   const file = shot instanceof File && shot.size > 0 ? shot : null;
-  if (!name || rawPrice === "" || !Number.isFinite(price) || price < 0) return text("Name and price are required", 400);
-  if (url && !/^https?:\/\//i.test(url)) return text("Listing URL must start with http(s)://", 400);
-  if (!file) return text("Screenshot is required", 400);
-  if (!file.type.startsWith("image/") || file.size > MAX_SHOT) return text("Screenshot must be an image up to 5MB", 400);
+  if (!name || rawPrice === "" || !Number.isFinite(price) || price < 0) return fail("Name and price are required", 400);
+  if (url && !/^https?:\/\//i.test(url)) return fail("Listing URL must start with http(s)://", 400);
+  if (!file) return fail("Screenshot is required", 400);
+  if (!file.type.startsWith("image/") || file.size > MAX_SHOT) return fail("Screenshot must be an image up to 5MB", 400);
   const key = `car/${crypto.randomUUID()}`;
   await env.SHOTS.put(key, file.stream(), { httpMetadata: { contentType: file.type } });
   await env.DB.prepare("INSERT INTO cars (player_id, slot, name, url, price, image_key) VALUES (?, ?, ?, ?, ?, ?)")
@@ -150,7 +168,7 @@ async function saveEntry(env: Env, me: Player, form: FormData): Promise<Response
     const raw = String(form.get(`slot${slot}`) ?? "");
     if (!raw) { stmts.push(env.DB.prepare("DELETE FROM entries WHERE player_id = ? AND slot = ?").bind(me.id, slot)); continue; }
     const ok = await env.DB.prepare("SELECT id FROM cars WHERE id = ? AND player_id = ? AND slot = ?").bind(Number(raw), me.id, slot).first();
-    if (!ok) return text(`${CATEGORIES[slot]}: choose one of your own ${CATEGORIES[slot].toLowerCase()} cars`, 400);
+    if (!ok) return fail(`${CATEGORIES[slot]}: choose one of your own ${CATEGORIES[slot].toLowerCase()} cars`, 400);
     stmts.push(env.DB.prepare("INSERT OR REPLACE INTO entries (player_id, slot, car_id) VALUES (?, ?, ?)").bind(me.id, slot, Number(raw)));
   }
   await env.DB.batch(stmts);
@@ -194,7 +212,7 @@ export async function handle(req: Request, env: Env, now: Date): Promise<Respons
       const me = await cookiePlayer(req, env);
       if (!me || (req.method === "GET" && stage !== "picks")) return back("/topnerd2026");
       if (req.method === "GET") return garagePage(env, me);
-      if (stage !== "picks") return text("Entries are closed", 403);
+      if (stage !== "picks") return fail("Entries are closed", 403, false);
       return (await GARAGE_ACTIONS[action](env, me, await req.formData())) ?? back("/topnerd2026/garage");
     }
   }
@@ -207,19 +225,19 @@ export async function handle(req: Request, env: Env, now: Date): Promise<Respons
   if (req.method !== "POST" || (a !== "garage" && a !== "vote")) return text("Not found", 404);
 
   const form = await req.formData();
-  if (!env.GROUP_CODE || !timingSafeEqual(String(form.get("code") ?? ""), env.GROUP_CODE)) return text("Wrong group code", 403);
+  if (!env.GROUP_CODE || !timingSafeEqual(String(form.get("code") ?? ""), env.GROUP_CODE)) return fail("Wrong group code", 403);
   const me = await env.DB.prepare("SELECT id, name, token FROM players WHERE id = ?").bind(Number(form.get("player"))).first<Player & { token: string }>();
-  if (!me) return text("Choose your name from the list", 400);
+  if (!me) return fail("Choose your name from the list", 400);
 
   if (a === "garage") {
-    if (stage !== "picks") return text("Entries are closed", 403);
+    if (stage !== "picks") return fail("Entries are closed", 403, false);
     const res = back("/topnerd2026/garage");
     return new Response(null, { status: 303, headers: { location: res.headers.get("location")!, "set-cookie": `${COOKIE}=${me.token}; HttpOnly; Secure; SameSite=Lax; Path=/` } });
   }
-  if (stage !== "voting") return text("Voting is closed", 403);
+  if (stage !== "voting") return fail("Voting is closed", 403, false);
   const target = Number(form.get("target"));
-  if (target === me.id) return text("You can't vote for your own set", 400);
-  if (!(await sets(env)).some((s) => s.id === target)) return text("Unknown set", 400);
+  if (target === me.id) return fail("You can't vote for your own set", 400);
+  if (!(await sets(env)).some((s) => s.id === target)) return fail("Unknown set", 400);
   await env.DB.prepare("INSERT INTO votes (voter_id, target_id) VALUES (?, ?) ON CONFLICT(voter_id) DO UPDATE SET target_id = excluded.target_id")
     .bind(me.id, target).run();
   return Response.redirect(`${url.origin}/topnerd2026`, 303);
