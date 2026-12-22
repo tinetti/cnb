@@ -1,0 +1,252 @@
+{
+  "projectName": "Top Car Nerd 2026",
+  "slug": "top-car-nerd-2026",
+  "date": "2026-12-21",
+  "status": "Draft",
+  "gates": {
+    "dimensions": [
+      {
+        "key": "problem",
+        "label": "Problem Clarity",
+        "status": "ready",
+        "evidence": "User described a one-off contest for 7-15 friends: each picks 3 real for-sale cars, everyone votes, winner is Best Car Nerd of 2026."
+      },
+      {
+        "key": "goals",
+        "label": "Goal Definition",
+        "status": "ready",
+        "evidence": "Live at carnerdbuddies.com tonight (2026-12-21); entries close 2026-12-27 23:59 ET; votes close 2027-01-03 23:59 ET."
+      },
+      {
+        "key": "criteria",
+        "label": "Success Criteria",
+        "status": "ready",
+        "evidence": "Each rule (one vote, no self-vote, hidden picks, deadlines, required screenshot, cap display, co-champions) maps to a vitest case or a curl against the live domain."
+      },
+      {
+        "key": "scope",
+        "label": "Scope Boundaries",
+        "status": "ready",
+        "evidence": "User chose personal links, admin link list, fixed deadlines, screenshot upload, optional URL, unenforced $150k total cap; rejected accounts, email, runoffs, enforced cap."
+      },
+      {
+        "key": "consistency",
+        "label": "Consistency",
+        "status": "ready",
+        "evidence": "'Tonight' launch reconciled by keeping everything in a single Worker with D1 + R2 and server-rendered HTML; no contradictions remain."
+      }
+    ]
+  },
+  "problem": [
+    "A group of 7-15 car-nerd friends want to settle who is the best car nerd of 2026. Each person finds 3 real cars for sale whose combined asking price is around a $150,000 budget, proves them with a screenshot, and the group votes on the best trio.",
+    "Running this over group chat loses picks, leaks them early, and makes vote counting messy. A tiny purpose-built site at carnerdbuddies.com keeps picks hidden until the deadline, enforces one vote per person, and announces the winner."
+  ],
+  "goals": [
+    "Site live at https://carnerdbuddies.com on 2026-12-21 with every player able to submit picks via their personal link",
+    "Submission stage open until 2026-12-27 23:59 America/New_York, voting until 2027-01-03 23:59 America/New_York, then results shown automatically",
+    "Each player casts exactly one counted vote, never for their own set"
+  ],
+  "successCriteria": [
+    {
+      "criterion": "All unit/integration tests pass (stage logic, auth, pick validation, voting rules, tally incl. ties)",
+      "check": {
+        "cmd": "npm test",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Typecheck passes",
+      "check": {
+        "cmd": "npx tsc --noEmit",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Live domain serves the contest Worker (D1-backed route), not the placeholder",
+      "check": {
+        "cmd": "curl -s -o /dev/null -w '%{http_code}' https://carnerdbuddies.com/p/not-a-real-token",
+        "expect": "prints 404"
+      }
+    },
+    {
+      "criterion": "A real player link renders the picks form on the live site",
+      "check": {
+        "cmd": "curl -fsS \"https://carnerdbuddies.com/p/$TEST_TOKEN\" | grep -q 'id=\"picks-form\"'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Requests without a valid personal token cannot submit picks or votes",
+      "check": {
+        "cmd": "npx vitest run test/auth.test.ts",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "A pick without a screenshot is rejected; URL optional; total vs $150k cap shown as over/under but not enforced",
+      "check": {
+        "cmd": "npx vitest run test/picks.test.ts",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Other players' picks are not visible before the entry deadline; sets are anonymous during voting; names revealed after voting closes; stage derived from injected now, switching exactly at each 23:59 America/New_York deadline",
+      "check": {
+        "cmd": "npx vitest run test/stages.test.ts",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "One vote per player (latest wins), self-vote rejected, ties produce co-champions",
+      "check": {
+        "cmd": "npx vitest run test/votes.test.ts",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Pages look fine on a phone",
+      "check": {
+        "judgment": "John opens a test-only player link on his phone and submits a pick; the test player is removed before launch"
+      }
+    }
+  ],
+  "scope": {
+    "mvp": [
+      {
+        "item": "Players (name + random token) seeded into D1 via a script, not committed; admin token is a wrangler secret; deadlines in config",
+        "reason": "Personal links with no accounts"
+      },
+      {
+        "item": "Picks page: 3 cars each with name, required screenshot upload (R2, <=5MB image), optional listing URL, price; running total vs $150k shown over/under; editable until deadline",
+        "reason": "Core entry flow"
+      },
+      {
+        "item": "Voting page: anonymous Set A/B/C... with photos, one vote, can't pick own set, changeable until deadline",
+        "reason": "Core voting flow"
+      },
+      {
+        "item": "Results page after voting closes: names revealed, vote counts, co-champions on tie",
+        "reason": "Crowns the winner"
+      },
+      {
+        "item": "Admin page (admin token) listing each player's personal link (submitted/voted status optional, drop first if short on time)",
+        "reason": "John distributes links by text"
+      },
+      {
+        "item": "Deploy as one Cloudflare Worker (main + D1 + R2 bindings, replaces placeholder public/index.html) on carnerdbuddies.com",
+        "reason": "Domain already on Cloudflare; hosting config exists"
+      }
+    ],
+    "outOfScope": [
+      {
+        "item": "Accounts / OAuth / email",
+        "reason": "Personal links chosen"
+      },
+      {
+        "item": "Enforced budget cap",
+        "reason": "User wants over/under visible but not enforced"
+      },
+      {
+        "item": "Runoff or admin tiebreak",
+        "reason": "Co-champions chosen"
+      },
+      {
+        "item": "Manual stage-advance buttons",
+        "reason": "Fixed deadlines chosen"
+      },
+      {
+        "item": "Car database / listing scraping",
+        "reason": "Free-text entry is enough"
+      }
+    ],
+    "full": [],
+    "stretch": [],
+    "future": []
+  },
+  "decisions": [
+    {
+      "decision": "One vote per person for best set, no self-vote",
+      "rejected": "Ranked sets / per-car scoring",
+      "reason": "Simplest, clear for 7-15 people"
+    },
+    {
+      "decision": "Secret personal links",
+      "rejected": "Shared passcode; real accounts",
+      "reason": "Prevents impersonation with zero login friction"
+    },
+    {
+      "decision": "Picks hidden until entries close; anonymous sets during voting",
+      "rejected": "Visible as submitted; names during voting",
+      "reason": "No copying, vote on cars not friends"
+    },
+    {
+      "decision": "Fixed deadlines",
+      "rejected": "Admin advance buttons",
+      "reason": "User choice"
+    },
+    {
+      "decision": "Required screenshot upload, optional URL",
+      "rejected": "Pasted image URL",
+      "reason": "Evidence survives listing removal"
+    },
+    {
+      "decision": "$150k total cap displayed, not enforced",
+      "rejected": "Per-car or enforced cap",
+      "reason": "User choice"
+    },
+    {
+      "decision": "Co-champions on tie",
+      "rejected": "Runoff; admin tiebreak",
+      "reason": "No extra code"
+    },
+    {
+      "decision": "Admin page lists links",
+      "rejected": "Email delivery",
+      "reason": "No email setup needed tonight"
+    },
+    {
+      "decision": "Live check hits a D1-backed route plus an authed form probe",
+      "rejected": "curl / returns 200",
+      "reason": "Critic: placeholder page would pass"
+    },
+    {
+      "decision": "Player tokens seeded into D1, admin token as wrangler secret",
+      "rejected": "Tokens in committed config",
+      "reason": "Critic: committed tokens allow impersonation"
+    },
+    {
+      "decision": "DNS record removal is an explicit human gate before deploy",
+      "rejected": "Implicit note in phase",
+      "reason": "Critic: custom domain bind fails otherwise"
+    },
+    {
+      "decision": "Host on Cloudflare Workers + D1 + R2",
+      "rejected": "Home PC (tinetti.net); DigitalOcean droplet",
+      "reason": "Fastest to launch tonight, free, no server to keep up during deadlines, keeps uploads off home PC and away from the shop droplet"
+    }
+  ],
+  "execution": {
+    "strategy": "Sequential",
+    "phases": [
+      {
+        "title": "Remove DNS A records",
+        "kind": "gate",
+        "risk": "low",
+        "blocking": true,
+        "notes": "John deletes the A records for carnerdbuddies.com and www (143.198.98.18) in the Cloudflare dashboard; wrangler OAuth lacks DNS write"
+      },
+      {
+        "title": "Contest site",
+        "risk": "medium",
+        "blocking": true,
+        "prereqs": [
+          "Remove DNS A records"
+        ],
+        "specPath": "docs/ideation/top-car-nerd-2026/spec.md",
+        "notes": "Scaffold package.json (test: vitest run), tsconfig, vitest-pool-workers; wrangler d1/r2 create + bindings; schema migration --remote; pages; tests named in spec; deploy"
+      }
+    ]
+  },
+  "approvalMode": "express",
+  "branch": "ideation/top-car-nerd-2026"
+}
