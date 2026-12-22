@@ -46,6 +46,12 @@ nav { display: flex; flex-wrap: wrap; gap: 0 1.25rem; font-weight: 600; }
 .card { padding: 1.25rem; background: var(--white); border-radius: 4px; }
 .card p { margin: .25rem 0 0; }
 
+.pins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.pins a { display: grid; place-items: center; aspect-ratio: 4 / 3; padding: .75rem; overflow: hidden; overflow-wrap: anywhere; text-align: center; font-weight: 600; background: var(--white); border-radius: 4px; }
+.pins a:has(img) { padding: 0; }
+.pins img { width: 100%; height: 100%; object-fit: cover; }
+@media (min-width: 40rem) { .pins { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
 /* Content */
 main { max-width: 62rem; margin: 0 auto; padding: 2rem 1.25rem 5rem; }
 main > p { max-width: 62ch; }

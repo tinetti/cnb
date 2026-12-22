@@ -30,6 +30,12 @@
 <main>
   <a class="contest" href="/topnerd2026">Top Car Nerd 2026</a>
 
+  <section id="pins" hidden>
+    <h2>Latest from the feed</h2>
+    <ul class="pins"></ul>
+    <p><a href="/feed">See the whole feed</a></p>
+  </section>
+
   <section id="what">
     <h2>What we do</h2>
     <div class="row">
@@ -41,5 +47,28 @@
 </main>
 
 <footer>&copy; 2026 Car Nerd Buddies. Built by friends, powered by octane.</footer>
+<script type="module">
+const section = document.getElementById("pins"), list = section.querySelector("ul");
+const res = await fetch("/feed.json");
+const posts = res.ok ? await res.json() : [];
+for (const p of posts.slice(0, 6)) {
+  const a = document.createElement("a"), li = document.createElement("li");
+  const label = p.title || p.caption || (p.url ? new URL(p.url).hostname : `Photo from ${p.author}`);
+  a.href = p.url || p.image;
+  if (p.url) a.rel = "noopener noreferrer";
+  if (p.image) {
+    const img = new Image();
+    img.loading = "lazy";
+    img.referrerPolicy = "no-referrer";
+    img.alt = label;
+    img.onerror = () => img.replaceWith(label);
+    img.src = p.image;
+    a.append(img);
+  } else a.textContent = label;
+  li.append(a);
+  list.append(li);
+}
+section.hidden = !posts.length;
+</script>
 </body>
 </html>
