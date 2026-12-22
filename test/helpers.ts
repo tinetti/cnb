@@ -87,3 +87,18 @@ export function vote(player: number, target: number, now = VOTING_TIME, code: st
   f.set("target", String(target));
   return req("/topnerd2026/vote", now, { method: "POST", body: auth(f, player, code) });
 }
+
+export type Post = { caption?: string; tags?: string; code?: string | null; json?: boolean };
+function postFeed(player: number, fields: Record<string, string | File>, p: Post): Promise<Response> {
+  const f = auth(new FormData(), player, p.code === undefined ? CODE : p.code);
+  for (const [k, v] of Object.entries({ caption: p.caption ?? "", tags: p.tags ?? "", ...fields })) f.set(k, v);
+  return req("/feed", PICKS_TIME, { method: "POST", body: f, headers: p.json ? { accept: "application/json" } : {} });
+}
+export const postImage = (player: number, file = png(), p: Post = {}) => postFeed(player, { file }, p);
+export const postLink = (player: number, url: string, p: Post = {}) => postFeed(player, { url }, p);
+
+export function deletePost(id: number, fields: { player?: number; code?: string; admin?: string }): Promise<Response> {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(fields)) f.set(k, String(v));
+  return req(`/feed/${id}/delete`, PICKS_TIME, { method: "POST", body: f });
+}

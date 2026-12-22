@@ -85,4 +85,22 @@ fieldset .choice { margin-top: 0; }
 .roster .done { font-weight: 700; }
 .roster .done::before { background: var(--body); }
 
+/* Feed */
+summary { cursor: pointer; font-weight: 600; }
+.add { margin: 0 0 2rem; }
+.add > summary { width: fit-content; padding: .8rem 1.4rem; font-weight: 700; color: var(--white); background: var(--glass); border-radius: 4px; }
+.add > summary:hover { color: var(--glass); background: var(--paint); }
+.add form { margin-top: 1.5rem; }
+.feed { columns: 17rem; column-gap: 1.25rem; margin: 0 0 2rem; padding: 0; list-style: none; }
+.post { break-inside: avoid; margin: 0 0 1.25rem; padding-bottom: .75rem; background: var(--white); border-radius: 4px; overflow: hidden; overflow-wrap: anywhere; }
+.post img, .post iframe { display: block; width: 100%; border: 0; }
+.post iframe { aspect-ratio: 16 / 9; }
+.post > p, .post h3, .post details { margin: .6rem 1rem 0; }
+.post .link { display: block; text-decoration: none; }
+.post .link:hover h3 { text-decoration: underline; }
+.post .link p { margin: 0 1rem; }
+.post .by, .post details { font-size: 1rem; }
+.post .by a { display: inline-block; padding: .2rem 0; }
+.post form { margin-top: .75rem; }
+
 footer { max-width: 62rem; margin: 0 auto; padding: 0 1.25rem 3rem; font-size: 1rem; }

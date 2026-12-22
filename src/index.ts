@@ -1,16 +1,17 @@
+import { feed, feedJson } from "./feed";
 import { pickIdeas } from "./ideas";
 import { CAP, ENTRIES_CLOSE, VOTES_CLOSE, stageAt } from "./stage";
 
-export interface Env { DB: D1Database; SHOTS: R2Bucket; GROUP_CODE: string }
+export interface Env { DB: D1Database; SHOTS: R2Bucket; GROUP_CODE: string; ADMIN_CODE: string }
 
 const MAX_SHOT = 15 * 1024 * 1024;
 const CATEGORIES = ["Daily driver", "Sports car", "X-factor"];
 const SLOTS = CATEGORIES.map((_, i) => i);
 const money = (n: number) => `$${n.toLocaleString("en-US")}`;
-const esc = (s: unknown) =>
+export const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const fmtET = (d: Date) => d.toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }) + " ET";
-const text = (body: string, status: number) => new Response(body, { status });
+export const text = (body: string, status: number) => new Response(body, { status });
 
 const PENNANTS = Array.from({ length: 24 }, (_, i) => {
   const [x, sag] = [i * 50 + 9, (k: number) => 6 + 104 * ((k % 300) / 300) * (1 - (k % 300) / 300)];
@@ -27,7 +28,7 @@ const SHARE = Object.entries({
 }).map(([k, v]) => `<meta property="${k}" content="${esc(v)}">`).join("") + `<meta name="twitter:card" content="summary_large_image">`;
 
 // `glass` is painted on the windshield: the one number or name that matters on this page.
-function page(title: string, glass: string, body: string, status = 200): Response {
+export function page(title: string, glass: string, body: string, status = 200, heading = "Top Car Nerd 2026"): Response {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>${SHARE}<link rel="preload" href="/fonts/knewave.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site.css"></head><body>
 <header class="lot"><div class="bar"><a class="home" href="/">Car Nerd Buddies</a>
@@ -38,20 +39,20 @@ function page(title: string, glass: string, body: string, status = 200): Respons
 <path fill="#12303f" d="M16 9Q16.5 6 19 6Q50 4 81 6Q83.5 6 84 9L94.5 90Q95 94 92 94Q50 98 8 94Q5 94 5.5 90Z"/>
 <path fill="#fff" opacity=".07" d="M27 5.5H39L27 95.5H11ZM43 5.2H46L35 96H31Z"/>
 <path fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke" d="M20 97L45 90M55 97L80 90"/></svg>
-<div class="glass"><h1>Top Car Nerd 2026</h1>${glass}</div></div><div class="hood"></div></header>
+<div class="glass"><h1>${heading}</h1>${glass}</div></div><div class="hood"></div></header>
 <main>${body}</main>
 <footer>&copy; 2026 Car Nerd Buddies. Built by friends, powered by octane.</footer></body></html>`;
   return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8" } });
 }
 
 // Going back keeps what was typed; pass retry = false when that form is no longer usable.
-const fail = (message: string, status: number, retry = true) =>
-  page(message, `<p class="shout">Hold on</p>`, `<h2>${esc(message)}</h2><p><a href="/topnerd2026"${retry ? ` onclick="history.back();return false"` : ""}>${retry ? "Go back and fix it" : "See the contest"}</a></p>`, status);
+export const fail = (message: string, status: number, retry = true, home = "/topnerd2026", heading?: string) =>
+  page(message, `<p class="shout">Hold on</p>`, `<h2>${esc(message)}</h2><p><a href="${home}"${retry ? ` onclick="history.back();return false"` : ""}>${retry ? "Go back and fix it" : "See the contest"}</a></p>`, status, heading);
 
 type Player = { id: number; name: string };
 type Car = { id: number; player_id: number; slot: number; name: string; url: string | null; price: number; image_key: string };
 
-const players = async (env: Env) =>
+export const players = async (env: Env) =>
   (await env.DB.prepare("SELECT id, name FROM players ORDER BY name").all<Player>()).results;
 const slotOf = (s: unknown) => SLOTS.find((i) => String(i) === s);
 const entryOf = async (env: Env, id: number) =>
@@ -74,7 +75,7 @@ const carList = (picks: Car[]) => `<ul class="row">${picks.map((p) => carItem(p)
 const roster = (all: Player[], done: Set<number>, verb: string) =>
   `<ul class="roster">${all.map((p) => `<li${done.has(p.id) ? ' class="done"' : ""}>${esc(p.name)}, ${done.has(p.id) ? verb : "not yet"}</li>`).join("")}</ul>`;
 
-function whoForm(all: Player[]) {
+export function whoForm(all: Player[]) {
   return `<fieldset><legend>Who are you?</legend>
 <label>Your name <select name="player" required><option value="">Choose…</option>${all.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></label>
 <label>Group code <input name="code" type="password" required autocomplete="off"></label></fieldset>`;
@@ -140,6 +141,11 @@ ${inSlot(i).map((c) => `<label class="choice"><input type="radio" name="slot${i}
 <h2>My garage</h2>${garage}`);
 }
 
+// A category's only car is its entry, unless the player has already picked.
+const pickLoneCar = (env: Env, playerId: number, slot: number) => env.DB.prepare(
+  "INSERT OR IGNORE INTO entries (player_id, slot, car_id) SELECT player_id, slot, MIN(id) FROM cars WHERE player_id = ? AND slot = ? GROUP BY player_id, slot HAVING COUNT(*) = 1",
+).bind(playerId, slot);
+
 async function addCar(env: Env, me: Player, form: FormData): Promise<Response | null> {
   const slot = slotOf(form.get("slot"));
   if (slot === undefined) return fail("Choose a category", 400);
@@ -155,8 +161,11 @@ async function addCar(env: Env, me: Player, form: FormData): Promise<Response | 
   if (!file.type.startsWith("image/") || file.size > MAX_SHOT) return fail("Screenshot must be an image up to 15MB", 400);
   const key = `car/${crypto.randomUUID()}`;
   await env.SHOTS.put(key, file.stream(), { httpMetadata: { contentType: file.type } });
-  await env.DB.prepare("INSERT INTO cars (player_id, slot, name, url, price, image_key) VALUES (?, ?, ?, ?, ?, ?)")
-    .bind(me.id, slot, name, url || null, Math.round(price), key).run();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO cars (player_id, slot, name, url, price, image_key) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(me.id, slot, name, url || null, Math.round(price), key),
+    pickLoneCar(env, me.id, slot),
+  ]);
   return null;
 }
 
@@ -166,6 +175,7 @@ async function deleteCar(env: Env, me: Player, form: FormData): Promise<null> {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM entries WHERE car_id = ?").bind(car.id),
     env.DB.prepare("DELETE FROM cars WHERE id = ?").bind(car.id),
+    pickLoneCar(env, me.id, car.slot),
   ]);
   await env.SHOTS.delete(car.image_key);
   return null;
@@ -197,6 +207,11 @@ function timingSafeEqual(a: string, b: string): boolean {
   return ea.length === eb.length && crypto.subtle.timingSafeEqual(ea, eb);
 }
 
+// An unset secret never matches.
+export const codeMatches = (given: unknown, secret: string) => !!secret && timingSafeEqual(String(given ?? ""), secret);
+export const formPlayer = (env: Env, form: FormData) =>
+  env.DB.prepare("SELECT id, name, token FROM players WHERE id = ?").bind(Number(form.get("player"))).first<Player & { token: string }>();
+
 export async function handle(req: Request, env: Env, now: Date): Promise<Response> {
   const url = new URL(req.url);
   const [, kind, a, ...rest] = url.pathname.split("/");
@@ -212,6 +227,8 @@ export async function handle(req: Request, env: Env, now: Date): Promise<Respons
     const cache = stage === "picks" ? "private, no-store" : "public, max-age=300";
     return new Response(obj.body, { headers: { "content-type": obj.httpMetadata?.contentType ?? "application/octet-stream", "cache-control": cache } });
   }
+  if (kind === "feed") return feed(req, env, url.pathname.split("/").slice(2), url.searchParams);
+  if (kind === "feed.json" && !a && req.method === "GET") return feedJson(env);
   if (kind !== "topnerd2026" || rest.length > 1) return text("Not found", 404);
 
   if (a === "garage") {
@@ -234,8 +251,8 @@ export async function handle(req: Request, env: Env, now: Date): Promise<Respons
   if (req.method !== "POST" || (a !== "garage" && a !== "vote")) return text("Not found", 404);
 
   const form = await req.formData();
-  if (!env.GROUP_CODE || !timingSafeEqual(String(form.get("code") ?? ""), env.GROUP_CODE)) return fail("Wrong group code", 403);
-  const me = await env.DB.prepare("SELECT id, name, token FROM players WHERE id = ?").bind(Number(form.get("player"))).first<Player & { token: string }>();
+  if (!codeMatches(form.get("code"), env.GROUP_CODE)) return fail("Wrong group code", 403);
+  const me = await formPlayer(env, form);
   if (!me) return fail("Choose your name from the list", 400);
 
   if (a === "garage") {

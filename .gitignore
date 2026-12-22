@@ -3,3 +3,4 @@ node_modules/
 .admin-token
 .test-token
 seed*.sql
+.secrets
