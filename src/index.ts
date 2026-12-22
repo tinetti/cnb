@@ -17,10 +17,19 @@ const PENNANTS = Array.from({ length: 24 }, (_, i) => {
   return `<path fill="${["#d8232a", "#ffee32", "#fff", "#1f5fbf"][i % 4]}" d="M${x} ${sag(x)}L${x + 32} ${sag(x + 32)}L${x + 16} ${sag(x + 16) + 32}Z"/>`;
 }).join("");
 
+// Link preview for iMessage, Google Messages, WhatsApp etc. No dates or stages: chat apps cache it. Image source: docs/share-card.html.
+const SHARE = Object.entries({
+  "og:type": "website", "og:site_name": "Car Nerd Buddies", "og:url": "https://carnerdbuddies.com/topnerd2026",
+  "og:title": `Top Car Nerd 2026: 3 cars, ${money(CAP)}`,
+  "og:description": "Pick a daily driver, a sports car and an x-factor. Friends vote, best garage wins.",
+  "og:image": "https://carnerdbuddies.com/share.png", "og:image:width": "1200", "og:image:height": "630",
+  "og:image:alt": `A red car with ${money(CAP)} painted on its windshield. 3 cars. Best garage wins.`,
+}).map(([k, v]) => `<meta property="${k}" content="${esc(v)}">`).join("") + `<meta name="twitter:card" content="summary_large_image">`;
+
 // `glass` is painted on the windshield: the one number or name that matters on this page.
 function page(title: string, glass: string, body: string, status = 200): Response {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}</title><link rel="preload" href="/fonts/knewave.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site.css"></head><body>
+<title>${esc(title)}</title>${SHARE}<link rel="preload" href="/fonts/knewave.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site.css"></head><body>
 <header class="lot"><div class="bar"><a class="home" href="/">Car Nerd Buddies</a>
 <nav aria-label="Main"><a href="/">Home</a><a href="/feed">Feed</a><a href="/topnerd2026">Top Car Nerd 2026</a></nav></div>
 <svg class="pennants" viewBox="0 0 1200 68" preserveAspectRatio="none" aria-hidden="true">${PENNANTS}<path fill="none" stroke="#12303f" stroke-width="2" d="M0 6Q150 58 300 6Q450 58 600 6Q750 58 900 6Q1050 58 1200 6"/></svg>

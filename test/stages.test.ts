@@ -47,3 +47,13 @@ it("contest page links the shared stylesheet and nav", async () => {
   expect(html).toContain('href="/site.css"');
   expect(html).toMatch(/<nav aria-label="Main">.*href="\/".*href="\/feed".*href="\/topnerd2026"/s);
 });
+
+it("every stage carries the chat link preview, with an image that exists", async () => {
+  for (const now of [PICKS_TIME, VOTING_TIME, RESULTS_TIME]) {
+    const html = await contest(now);
+    expect(html).toContain('<meta property="og:title" content="Top Car Nerd 2026: 3 cars, $150,000">');
+    expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
+    const image = html.match(/property="og:image" content="https:\/\/carnerdbuddies\.com\/([^"]+)"/)![1];
+    expect(Object.keys(import.meta.glob("../public/*.png"))).toContain(`../public/${image}`);
+  }
+});

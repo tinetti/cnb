@@ -1,0 +1,40 @@
+<!doctype html><meta charset="utf-8"><title>Source of public/share.png</title>
+<!-- Edit, then from the repo root:
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --allow-file-access-from-files --window-size=1200,630 --virtual-time-budget=3000 --screenshot=public/share.png docs/share-card.html
+Rename the image (and its URL in src/index.ts) when it changes: chat apps cache previews by URL. -->
+<style>
+@font-face { font-family: Knewave; src: url(../public/fonts/knewave.woff2); }
+body { margin: 0; overflow: hidden; } svg { display: block; } text { font-family: Knewave; text-anchor: middle; }
+</style>
+<svg width="1200" height="630" viewBox="0 0 1200 630">
+<defs>
+  <filter id="paint" x="-5%" y="-10%" width="110%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency=".004 .09" numOctaves="3" seed="8" result="n"/>
+    <feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 -7 0 0 5.35" result="streaks"/>
+    <feComposite in="SourceGraphic" in2="streaks" operator="in" result="dry"/>
+    <feDisplacementMap in="dry" in2="n" scale="3"/>
+  </filter>
+  <clipPath id="glass"><path d="M218 104Q222 88 244 87Q600 72 956 87Q978 88 982 104L1104 452Q1110 474 1086 476Q600 500 114 476Q90 474 96 452Z"/></clipPath>
+</defs>
+<rect width="1200" height="630" fill="#a9dbf7"/>
+<g id="rays" fill="#fff" opacity=".38"></g>
+<!-- mirrors, body, glass -->
+<g fill="#d8232a" stroke="#12303f" stroke-width="7"><rect x="-14" y="330" width="118" height="82" rx="30"/><rect x="1096" y="330" width="118" height="82" rx="30"/></g>
+<path fill="#d8232a" d="M182 92Q190 62 226 60Q600 42 974 60Q1010 62 1018 92L1158 492Q1200 500 1200 540V630H0V540Q0 500 42 492Z"/>
+<g clip-path="url(#glass)"><rect width="1200" height="630" fill="#12303f"/>
+  <path fill="#fff" opacity=".08" d="M330 60H470L300 500H130ZM510 60H545L375 500H340Z"/></g>
+<path fill="none" stroke="#000" stroke-width="9" stroke-linecap="round" d="M250 494L520 462M650 494L920 462"/>
+<!-- hood -->
+<path fill="none" stroke="#a5141a" stroke-width="6" d="M60 506Q600 528 1140 506"/>
+<g fill="#fff" stroke="#12303f" stroke-width="9"><circle cx="98" cy="574" r="40"/><circle cx="1102" cy="574" r="40"/></g>
+<g id="flags"></g><path id="rope" fill="none" stroke="#12303f" stroke-width="4"/>
+  <text x="600" y="186" font-size="84" fill="#fff">Top Car Nerd 2026</text>
+<text x="600" y="414" font-size="228" fill="#ffee32" textLength="790" lengthAdjust="spacingAndGlyphs" transform="rotate(-3 600 340)" filter="url(#paint)">$150,000</text>
+<text x="600" y="598" font-size="66" fill="#fff">3 cars. Best garage wins.</text>
+</svg>
+<script>
+const sag = (x) => 4 + 100 * ((x % 300) / 300) * (1 - (x % 300) / 300);
+flags.innerHTML = Array.from({ length: 20 }, (_, i) => { const x = i * 60 + 10; return `<path fill="${["#d8232a", "#ffee32", "#fff", "#1f5fbf"][i % 4]}" d="M${x} ${sag(x)}L${x + 42} ${sag(x + 42)}L${x + 21} ${sag(x + 21) + 48}Z"/>`; }).join("");
+rope.setAttribute("d", "M0 4Q150 54 300 4Q450 54 600 4Q750 54 900 4Q1050 54 1200 4");
+rays.innerHTML = Array.from({ length: 18 }, (_, i) => { const p = (a) => `${600 + 1100 * Math.cos(a)} ${330 + 1100 * Math.sin(a)}`, a = i * Math.PI / 9; return `<path d="M600 330L${p(a)}L${p(a + Math.PI / 18)}Z"/>`; }).join("");
+</script>
