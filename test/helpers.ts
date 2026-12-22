@@ -41,8 +41,20 @@ function auth(f: FormData, player: number, code: string | null) {
   return f;
 }
 
-export function submitPicks(player: number, now = PICKS_TIME, form = picksForm(), code: string | null = CODE): Promise<Response> {
-  return req("/topnerd2026/picks", now, { method: "POST", body: auth(form, player, code) });
+export function submitCar(player: number, slot: number, car: Car = {}, now = PICKS_TIME, code: string | null = CODE): Promise<Response> {
+  const f = carForm(car, slot);
+  f.set("slot", String(slot));
+  return req("/topnerd2026/picks", now, { method: "POST", body: auth(f, player, code) });
+}
+
+// Uploads cars one at a time; returns the first failure, else the last response.
+export async function submitPicks(player: number, now = PICKS_TIME, cars: Car[] = [{}, {}, {}], code: string | null = CODE): Promise<Response> {
+  let res!: Response;
+  for (const [i, c] of cars.entries()) {
+    res = await submitCar(player, i, c, now, code);
+    if (res.status !== 200) return res;
+  }
+  return res;
 }
 
 export function vote(player: number, target: number, now = VOTING_TIME, code: string | null = CODE): Promise<Response> {

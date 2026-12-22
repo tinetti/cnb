@@ -88,7 +88,7 @@ home page `public/index.html` stays at `/` and links to `/topnerd2026`. Players 
 - `GET /topnerd2026` — picks stage: players + who submitted (no cars), "Need ideas?" box with 3 random
   cars from `src/ideas.ts` totalling <= $150k, picks form. Voting: anonymous sets + who voted.
   Results: names, counts, co-champions.
-- `POST /topnerd2026/picks` / `POST /topnerd2026/vote` — form fields `player` + `code`; same rules as before.
+- `POST /topnerd2026/picks` / `POST /topnerd2026/vote` — form fields `player` + `code`. Picks saves one car per request; field `slot` picks the category (0 daily driver, 1 sports car, 2 x-factor).
   A successful picks POST renders the submitter's own cars back; public GETs never show them early.
 - `GET /img/:owner-:slot` — 404 for everyone until entries close, public afterwards.
 - Tests: `test/code.test.ts` replaces `auth.test.ts`; `test/ideas.test.ts` covers the picker.

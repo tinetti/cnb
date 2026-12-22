@@ -1,18 +1,18 @@
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
-import { PICKS_TIME, picksForm, seed, submitPicks, vote } from "./helpers";
+import { PICKS_TIME, seed, submitPicks, vote } from "./helpers";
 
 const n = (t: string) => env.DB.prepare(`SELECT COUNT(*) n FROM ${t}`).first("n");
 
 it("wrong code returns 403 and saves nothing", async () => {
   const [a] = await seed("Ann");
-  expect((await submitPicks(a.id, PICKS_TIME, picksForm(), "nope")).status).toBe(403);
+  expect((await submitPicks(a.id, PICKS_TIME, undefined, "nope")).status).toBe(403);
   expect(await n("picks")).toBe(0);
 });
 
 it("missing code returns 403 and saves nothing", async () => {
   const [a] = await seed("Ann");
-  expect((await submitPicks(a.id, PICKS_TIME, picksForm(), null)).status).toBe(403);
+  expect((await submitPicks(a.id, PICKS_TIME, undefined, null)).status).toBe(403);
   expect(await n("picks")).toBe(0);
 });
 

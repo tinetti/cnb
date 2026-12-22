@@ -30,7 +30,7 @@ const players = async (env: Env) =>
   (await env.DB.prepare("SELECT id, name FROM players ORDER BY name").all<Player>()).results;
 const picksOf = async (env: Env, id: number) =>
   (await env.DB.prepare("SELECT * FROM picks WHERE player_id = ? ORDER BY slot").bind(id).all<Pick>()).results;
-const slotOf = (s: string | undefined) => SLOTS.find((i) => String(i) === s);
+const slotOf = (s: unknown) => SLOTS.find((i) => String(i) === s);
 
 // Complete sets in stable (player id) order; letters never reveal the owner.
 async function sets(env: Env) {
@@ -43,7 +43,7 @@ async function sets(env: Env) {
 }
 
 const listing = (p: Pick) => (p.url ? `<p><a href="${esc(p.url)}" rel="noopener noreferrer" target="_blank">Listing</a></p>` : "");
-const carList = (picks: Pick[]) => picks.map((p) => `<div><h3>${esc(p.name)} — ${money(p.price)}</h3>
+const carList = (picks: Pick[]) => picks.map((p) => `<div><h3>${CATEGORIES[p.slot]}: ${esc(p.name)} — ${money(p.price)}</h3>
 <img src="/img/${p.player_id}-${p.slot}" alt="${esc(p.name)} listing screenshot" loading="lazy">${listing(p)}</div>`).join("");
 
 function whoForm(all: Player[]) {
@@ -57,17 +57,18 @@ async function picksStage(env: Env): Promise<Response> {
   const done = new Set((await env.DB.prepare("SELECT player_id FROM picks GROUP BY player_id HAVING COUNT(*) = 3").all<{ player_id: number }>())
     .results.map((r) => r.player_id));
   const ideas = pickIdeas();
-  const fields = SLOTS.map((i) => `<fieldset><legend>Car ${i + 1}</legend>
-<label>Name <input name="name${i}" required></label>
-<label>Price (USD) <input name="price${i}" type="number" min="0" step="1" required></label>
-<label>Listing URL (optional) <input name="url${i}" type="url"></label>
-<label>Screenshot (image, max 5MB; required the first time, leave empty to keep your current one) <input name="shot${i}" type="file" accept="image/*"></label></fieldset>`).join("");
-  return page("Top Car Nerd 2026", `<p>Pick 3 cars for sale totaling about ${money(CAP)}. Entries close ${fmtET(ENTRIES_CLOSE)}. Nobody sees anyone's cars until then.</p>
+  const fields = `<fieldset><legend>Your car</legend>
+<label>Category <select name="slot" required><option value="">Choose…</option>${SLOTS.map((i) => `<option value="${i}">${CATEGORIES[i]}</option>`).join("")}</select></label>
+<label>Name <input name="name" required></label>
+<label>Price (USD) <input name="price" type="number" min="0" step="1" required></label>
+<label>Listing URL (optional) <input name="url" type="url"></label>
+<label>Screenshot (image, max 5MB; required the first time, leave empty to keep your current one) <input name="shot" type="file" accept="image/*"></label></fieldset>`;
+  return page("Top Car Nerd 2026", `<p>Pick 3 cars for sale (a daily driver, a sports car and an x-factor) totaling about ${money(CAP)}. Entries close ${fmtET(ENTRIES_CLOSE)}. Nobody sees anyone's cars until then.</p>
 <h2>Who's in</h2><ul>${all.map((p) => `<li>${esc(p.name)} — ${done.has(p.id) ? "submitted" : "not yet"}</li>`).join("")}</ul>
 <div class="set"><h2>Need ideas?</h2><ul>${ideas.map((c) => `<li>${esc(c.name)} — ~${money(c.price)}</li>`).join("")}</ul>
 <p>Total ~${money(ideas.reduce((s, c) => s + c.price, 0))}. Reload for more.</p></div>
-<h2>Submit or update your picks</h2><p>Re-submit all 3 cars to change them.</p>
-<form id="picks-form" method="post" action="/topnerd2026/picks" enctype="multipart/form-data">${whoForm(all)}${fields}<button>Save picks</button></form>`);
+<h2>Submit or update a car</h2><p>Upload one car at a time. Saving a category again replaces that car. Your set counts once all 3 are in.</p>
+<form id="picks-form" method="post" action="/topnerd2026/picks" enctype="multipart/form-data">${whoForm(all)}${fields}<button>Save car</button></form>`);
 }
 
 async function votingStage(env: Env): Promise<Response> {
@@ -95,31 +96,31 @@ async function resultsStage(env: Env): Promise<Response> {
 function savedPage(me: Player, picks: Pick[]): Response {
   const total = picks.reduce((s, p) => s + p.price, 0);
   const diff = total - CAP;
-  return page("Picks saved", `<p>Saved, ${esc(me.name)}. You can re-submit until ${fmtET(ENTRIES_CLOSE)}.</p>
-${picks.map((p) => `<div><h3>${esc(p.name)} — ${money(p.price)}</h3>${listing(p)}</div>`).join("")}
+  const missing = SLOTS.filter((i) => !picks.some((p) => p.slot === i)).map((i) => CATEGORIES[i].toLowerCase());
+  return page("Car saved", `<p>Saved, ${esc(me.name)}. You can change cars until ${fmtET(ENTRIES_CLOSE)}.${missing.length ? ` Still needed: ${missing.join(", ")}.` : ""}</p>
+${picks.map((p) => `<div><h3>${CATEGORIES[p.slot]}: ${esc(p.name)} — ${money(p.price)}</h3>${listing(p)}</div>`).join("")}
 <p>Total: <strong>${money(total)}</strong> vs ${money(CAP)} cap — <span class="${diff > 0 ? "over" : "under"}">${money(Math.abs(diff))} ${diff > 0 ? "over" : "under"}</span></p>
 <p><a href="/topnerd2026">Back to the contest</a></p>`);
 }
 
-async function savePicks(env: Env, me: Player, form: FormData): Promise<Response> {
-  const existing = new Map((await picksOf(env, me.id)).map((p) => [p.slot, p]));
-  const rows = [];
-  for (const i of SLOTS) {
-    const name = String(form.get(`name${i}`) ?? "").trim();
-    const price = Number(form.get(`price${i}`));
-    const url = String(form.get(`url${i}`) ?? "").trim();
-    const shot = form.get(`shot${i}`);
-    const file = shot instanceof File && shot.size > 0 ? shot : null;
-    if (!name || !Number.isFinite(price) || price < 0 || String(form.get(`price${i}`) ?? "") === "") return text(`Car ${i + 1}: name and price are required`, 400);
-    if (url && !/^https?:\/\//i.test(url)) return text(`Car ${i + 1}: listing URL must start with http(s)://`, 400);
-    if (!file && !existing.has(i)) return text(`Car ${i + 1}: screenshot is required`, 400);
-    if (file && (!file.type.startsWith("image/") || file.size > MAX_SHOT)) return text(`Car ${i + 1}: screenshot must be an image up to 5MB`, 400);
-    rows.push({ i, name, price: Math.round(price), url: url || null, file });
-  }
-  for (const r of rows) if (r.file) await env.SHOTS.put(`${me.id}/${r.i}`, r.file.stream(), { httpMetadata: { contentType: r.file.type } });
-  await env.DB.batch(rows.map((r) => env.DB.prepare(
-    "INSERT OR REPLACE INTO picks (player_id, slot, name, url, price, image_key) VALUES (?, ?, ?, ?, ?, ?)",
-  ).bind(me.id, r.i, r.name, r.url, r.price, `${me.id}/${r.i}`)));
+async function saveCar(env: Env, me: Player, form: FormData): Promise<Response> {
+  const slot = slotOf(form.get("slot"));
+  if (slot === undefined) return text("Choose a category", 400);
+  const name = String(form.get("name") ?? "").trim();
+  const rawPrice = String(form.get("price") ?? "");
+  const price = Number(rawPrice);
+  const url = String(form.get("url") ?? "").trim();
+  const shot = form.get("shot");
+  const file = shot instanceof File && shot.size > 0 ? shot : null;
+  const car = CATEGORIES[slot];
+  if (!name || rawPrice === "" || !Number.isFinite(price) || price < 0) return text(`${car}: name and price are required`, 400);
+  if (url && !/^https?:\/\//i.test(url)) return text(`${car}: listing URL must start with http(s)://`, 400);
+  const key = `${me.id}/${slot}`;
+  if (!file && !(await picksOf(env, me.id)).some((p) => p.slot === slot)) return text(`${car}: screenshot is required`, 400);
+  if (file && (!file.type.startsWith("image/") || file.size > MAX_SHOT)) return text(`${car}: screenshot must be an image up to 5MB`, 400);
+  if (file) await env.SHOTS.put(key, file.stream(), { httpMetadata: { contentType: file.type } });
+  await env.DB.prepare("INSERT OR REPLACE INTO picks (player_id, slot, name, url, price, image_key) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(me.id, slot, name, url || null, Math.round(price), key).run();
   return savedPage(me, await picksOf(env, me.id));
 }
 
@@ -155,7 +156,7 @@ export async function handle(req: Request, env: Env, now: Date): Promise<Respons
 
   if (a === "picks") {
     if (stage !== "picks") return text("Entries are closed", 403);
-    return savePicks(env, me, form);
+    return saveCar(env, me, form);
   }
   if (stage !== "voting") return text("Voting is closed", 403);
   const target = Number(form.get("target"));
