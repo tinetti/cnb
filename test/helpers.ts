@@ -23,20 +23,28 @@ export function png(bytes = 10, type = "image/png"): File {
   return new File([new Uint8Array(bytes)], "shot.png", { type });
 }
 
-type Car = { name?: string; price?: string; url?: string; shot?: File | null };
-export function picksForm(cars: Car[] = [{}, {}, {}]): FormData {
+export type Car = { name?: string; price?: string; url?: string; shot?: File | null };
+export function carForm(c: Car = {}, i = 0): FormData {
   const f = new FormData();
-  cars.forEach((c, i) => {
-    f.set(`name${i}`, c.name ?? `Car ${i}`);
-    f.set(`price${i}`, c.price ?? "40000");
-    f.set(`url${i}`, c.url ?? "");
-    if (c.shot !== null) f.set(`shot${i}`, c.shot ?? png());
-  });
+  f.set("name", c.name ?? `Car ${i}`);
+  f.set("price", c.price ?? "40000");
+  f.set("url", c.url ?? "");
+  if (c.shot !== null) f.set("shot", c.shot ?? png());
   return f;
 }
 
-export function submitPicks(token: string, now = PICKS_TIME, form = picksForm()): Promise<Response> {
-  return req(`/p/${token}/picks`, now, { method: "POST", body: form });
+export function submitCar(token: string, slot: number, car: Car = {}, now = PICKS_TIME): Promise<Response> {
+  return req(`/p/${token}/picks/${slot}`, now, { method: "POST", body: carForm(car, slot) });
+}
+
+// Uploads cars one at a time; returns the first failure, else the last response.
+export async function submitPicks(token: string, now = PICKS_TIME, cars: Car[] = [{}, {}, {}]): Promise<Response> {
+  let res!: Response;
+  for (const [i, c] of cars.entries()) {
+    res = await submitCar(token, i, c, now);
+    if (res.status !== 303) return res;
+  }
+  return res;
 }
 
 export function vote(token: string, target: string, now = VOTING_TIME): Promise<Response> {

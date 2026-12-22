@@ -44,7 +44,7 @@ it("voting page shows anonymous sets without names", async () => {
   expect(html).toContain("Set B");
   expect(html).not.toContain("Bob");
   expect(html).not.toContain("Cat");
-  expect(html).not.toContain('id="picks-form"');
+  expect(html).not.toContain('/picks/0"');
 });
 
 it("picks submission rejected after entries close", async () => {
