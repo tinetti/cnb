@@ -1,4 +1,4 @@
-// Usage: node scripts/seed.ts "Name A" "Name B" ... > seed.sql   (seed*.sql is gitignored: it holds live tokens)
+// Usage: node scripts/seed.ts "Name A" "Name B" ... > seed.sql   (players.token is unused since the shared group code; kept for the NOT NULL column)
 // Then: npx wrangler d1 execute carnerdbuddies --remote --file seed.sql
 // Set TEST_TOKEN_FILE=.test-token to also write the token of a player named "Test Player" there.
 import { randomBytes } from "node:crypto";

@@ -223,6 +223,11 @@
       "decision": "Host on Cloudflare Workers + D1 + R2",
       "rejected": "Home PC (tinetti.net); DigitalOcean droplet",
       "reason": "Fastest to launch tonight, free, no server to keep up during deadlines, keeps uploads off home PC and away from the shop droplet"
+    },
+    {
+      "decision": "Shared group code + pick name; public read-only view",
+      "rejected": "Per-player secret links and admin page",
+      "reason": "User preference: open viewing, simpler distribution"
     }
   ],
   "execution": {
