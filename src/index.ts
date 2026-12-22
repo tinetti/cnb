@@ -128,11 +128,11 @@ async function garagePage(env: Env, me: Player): Promise<Response> {
   const total = entry.reduce((s, p) => s + p.price, 0);
   const diff = total - CAP;
   const missing = SLOTS.filter((i) => !entry.some((p) => p.slot === i)).map((i) => CATEGORIES[i].toLowerCase());
-  const inSlot = (i: number) => cars.filter((c) => inEntrySlot(c, i));
-  const garage = cars.length ? `<ul class="row">${cars.map((c) => carItem(c, `<form method="post" action="/topnerd2026/garage/delete"><input type="hidden" name="car" value="${c.id}"><button class="quiet" aria-label="Delete ${esc(c.name)}">Delete</button></form>`)).join("")}</ul>` : "<p>Nothing saved yet. Add your first candidate above.</p>";
+  const choiceGroups = (i: number) => (i === ANY_SLOT ? [2, 1, 0] : [i]).map((s) => cars.filter((c) => c.slot === s)).filter((g) => g.length);
+  const garage = cars.length ? `<ul class="row">${cars.map((c) => carItem(c, `<form method="post" action="/topnerd2026/garage/delete" data-name="${esc(c.name)}" onsubmit="return confirm('Delete ' + this.dataset.name + ' from your garage? This cannot be undone.')"><input type="hidden" name="car" value="${c.id}"><button class="quiet" aria-label="Delete ${esc(c.name)}">🗑️ Delete</button></form>`)).join("")}</ul>` : "<p>Nothing saved yet. Add your first candidate above.</p>";
   const entryForm = SLOTS.map((i) => `<fieldset><legend>${CATEGORIES[i]}</legend>
 <label class="choice"><input type="radio" name="slot${i}" value=""${chosen(i) === undefined ? " checked" : ""}> None</label>
-${inSlot(i).map((c) => `<label class="choice"><input type="radio" name="slot${i}" value="${c.id}"${chosen(i) === c.id ? " checked" : ""}> ${esc(c.name)}, ${money(c.price)}</label>`).join("")}</fieldset>`).join("");
+${choiceGroups(i).map((g) => g.map((c) => `<label class="choice"><input type="radio" name="slot${i}" value="${c.id}"${chosen(i) === c.id ? " checked" : ""}> ${esc(c.name)}, ${money(c.price)}</label>`).join("")).join("<hr>")}</fieldset>`).join("");
   return page("My garage", `<p class="price">${money(total)}</p><p>${diff === 0 ? "Right on" : `${money(Math.abs(diff))} ${diff > 0 ? "over" : "under"}`} the ${money(CAP)} cap${missing.length ? `. Still needed: ${missing.join(", ")}.` : ""}</p>`,
     `<p>Hi ${esc(me.name)}. You can change your garage and entry until ${fmtET(ENTRIES_CLOSE)}. <a href="/topnerd2026">Back to the contest</a></p>
 <h2>My entry</h2><form method="post" action="/topnerd2026/garage/entry"><div class="row">${entryForm}</div><button>Save entry</button></form>

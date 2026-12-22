@@ -84,6 +84,15 @@ it("delete removes the car, its image and clears the entry slot", async () => {
   expect(await contest(PICKS_TIME)).toMatch(/Ann[^<]*not yet/);
 });
 
+it("each garage car has a trash button that asks for confirmation, with the name escaped", async () => {
+  const [a] = await seed("Ann");
+  const c = await cookieFor(a.id);
+  await addCar(c, 1, { name: `Bob's "Z"` });
+  const html = await (await garage(c)).text();
+  expect(html).toContain(`data-name="Bob&#39;s &quot;Z&quot;" onsubmit="return confirm(`);
+  expect(html).toContain("🗑️ Delete</button>");
+});
+
 const entry = (player: number) =>
   env.DB.prepare("SELECT slot, car_id FROM entries WHERE player_id = ? ORDER BY slot").bind(player).all().then((r) => r.results);
 
@@ -171,6 +180,18 @@ it("any of my cars can be the x-factor, but not a car already in the entry", asy
   expect(await entry(a.id)).toEqual([{ slot: 1, car_id: sports }, { slot: 2, car_id: daily }]);
   expect(await (await garage(c)).text()).toMatch(/Still needed: daily driver\./);
   expect((await saveEntry(c, [daily, sports, daily])).status).toBe(400);
+});
+
+it("x-factor choices list x-factor cars, then sports cars, then dailies, with breaks between non-empty groups", async () => {
+  const [a] = await seed("Ann");
+  const c = await cookieFor(a.id);
+  const layout = async () => (await (await garage(c)).text()).match(/<legend>X-factor<\/legend>(.*?)<\/fieldset>/s)![1].match(/<hr>|Car\w+/g);
+  await addCar(c, 0, { name: "CarDaily" });
+  await addCar(c, 2, { name: "CarX" });
+  expect(await layout()).toEqual(["CarX", "<hr>", "CarDaily"]);
+  await addCar(c, 1, { name: "CarSport" });
+  await addCar(c, 2, { name: "CarXtwo" });
+  expect(await layout()).toEqual(["CarX", "CarXtwo", "<hr>", "CarSport", "<hr>", "CarDaily"]);
 });
 
 it("a lone car already used as the x-factor is not auto-picked again", async () => {
