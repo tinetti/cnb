@@ -75,7 +75,7 @@ prints SQL to stdout; real tokens are never committed.
   (name required, screenshot required on first save — image/*, <=5MB, price number, URL optional),
   running total vs $150,000 shown as "over"/"under". Voting stage: anonymous Set A, B, C... ordered
   by player id; vote radio buttons (own set disabled). Results stage: names, counts, champion(s).
-- `POST /p/:token/picks` — picks stage only; replaces the player's 3 picks.
+- `POST /p/:token/picks/:slot` — picks stage only; saves one car (slot 0–2). A set counts once all 3 are saved.
 - `POST /p/:token/vote` — voting stage only; upsert (latest wins); own set → 400.
 - `GET /img/:pickId/:token` — owner any time; others only after entries close.
 - `GET /admin/:token` — constant-time compare against `ADMIN_TOKEN`; lists full links + status.
