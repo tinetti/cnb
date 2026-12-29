@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { stageAt } from "../src/stage";
-import { PICKS_TIME, RESULTS_TIME, VOTING_TIME, contest, seed, submitPicks, vote } from "./helpers";
+import { PICKS_TIME, RESULTS_TIME, VOTING_TIME, contest, req, seed, submitPicks, vote } from "./helpers";
 
 it("stageAt: picks at 23:58:59.999 ET Jan 3, voting at 23:59:00.000 ET Jan 3", () => {
   expect(stageAt(new Date("2027-01-03T23:58:59.999-05:00"))).toBe("picks");
@@ -44,15 +44,24 @@ it("results view reveals names after votes close", async () => {
 it("contest page links the shared stylesheet and nav", async () => {
   const html = await contest(PICKS_TIME);
   expect(html).toContain('href="/site.css"');
-  expect(html).toMatch(/<nav aria-label="Main">.*href="\/".*href="\/feed".*href="\/topnerd2026"/s);
+  expect(html).toMatch(/<nav aria-label="Main">.*href="\/".*href="\/feed".*href="\/carpool2026"/s);
 });
 
 it("every stage carries the chat link preview, with an image that exists", async () => {
   for (const now of [PICKS_TIME, VOTING_TIME, RESULTS_TIME]) {
     const html = await contest(now);
-    expect(html).toContain('<meta property="og:title" content="Top Car Nerd 2026: 3 cars, $150,000">');
+    expect(html).toContain('<meta property="og:title" content="Car Pool 2026: 3 cars, $150,000">');
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
     const image = html.match(/property="og:image" content="https:\/\/carnerdbuddies\.com\/([^"]+)"/)![1];
     expect(Object.keys(import.meta.glob("../public/*.png"))).toContain(`../public/${image}`);
   }
+});
+
+it("old contest links and forms still work", async () => {
+  for (const [method, path] of [["GET", ""], ["GET", "/garage"], ["POST", "/entry"], ["POST", "/garage/add"]]) {
+    const res = await req(`/topnerd2026${path}?x=1`, PICKS_TIME, { method });
+    expect(res.status).toBe(308); // keeps the method and body, so forms open in a tab still submit
+    expect(res.headers.get("location")).toBe(`https://carnerdbuddies.com/carpool2026${path}?x=1`);
+  }
+  expect((await req("/topnerd2026x", PICKS_TIME)).status).toBe(404);
 });

@@ -18,7 +18,7 @@ it("enters with only pooled cars", async () => {
   body.set(form.match(/<input name="(\w+)" type="password"/)![1], CODE);
   const res = await req(form.match(/action="([^"]+)"/)![1], PICKS_TIME, { method: "POST", body });
   expect(res.status).toBe(303);
-  expect(res.headers.get("location")).toBe("https://carnerdbuddies.com/topnerd2026/garage");
+  expect(res.headers.get("location")).toBe("https://carnerdbuddies.com/carpool2026/garage");
 
   const mine = await (await garage(res.headers.get("set-cookie")!.split(";")[0])).text();
   for (const name of ["Wagon", "Coupe", "Truck"]) expect(mine).toContain(name);
@@ -77,7 +77,7 @@ it("resubmitting replaces the entry", async () => {
   expect(await entry(bob.id)).toEqual([other, first[1], first[0]]);
 
   const cookie = await cookieFor(bob.id);
-  const form = poolForm(await (await req("/topnerd2026", PICKS_TIME, { headers: { cookie } })).text());
+  const form = poolForm(await (await req("/carpool2026", PICKS_TIME, { headers: { cookie } })).text());
   expect([...form.matchAll(/value="(\d+)"[^>]* checked/g)].map((m) => Number(m[1]))).toEqual([other, first[1], first[0]]);
   expect(form).toContain(`<option value="${bob.id}" selected>`);
   expect(poolForm(await contest(PICKS_TIME))).not.toMatch(/ checked| selected/);

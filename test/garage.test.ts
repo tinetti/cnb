@@ -14,7 +14,7 @@ it("login sets an HttpOnly cookie and redirects to the garage", async () => {
   const [a] = await seed("Ann");
   const res = await login(a.id);
   expect(res.status).toBe(303);
-  expect(res.headers.get("location")).toBe("https://carnerdbuddies.com/topnerd2026/garage");
+  expect(res.headers.get("location")).toBe("https://carnerdbuddies.com/carpool2026/garage");
   const c = res.headers.get("set-cookie")!;
   expect(c).toMatch(/HttpOnly/);
   expect(c).toMatch(/Secure/);
@@ -34,7 +34,7 @@ it("garage requires a valid cookie", async () => {
   for (const c of ["", "garage=bogus"]) {
     const res = await garage(c);
     expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe("https://carnerdbuddies.com/topnerd2026");
+    expect(res.headers.get("location")).toBe("https://carnerdbuddies.com/carpool2026");
   }
   expect((await addCar("garage=bogus", 0)).status).toBe(303);
   expect(await n("cars")).toBe(0);

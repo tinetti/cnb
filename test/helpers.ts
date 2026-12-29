@@ -19,7 +19,7 @@ export function req(path: string, now: Date, init?: RequestInit): Promise<Respon
   return handle(new Request(`https://carnerdbuddies.com${path}`, init), env, now);
 }
 
-export const contest = (now: Date) => req("/topnerd2026", now).then((r) => r.text());
+export const contest = (now: Date) => req("/carpool2026", now).then((r) => r.text());
 
 export function png(bytes = 10, type = "image/png"): File {
   return new File([new Uint8Array(bytes)], "shot.png", { type });
@@ -32,7 +32,7 @@ function auth(f: FormData, player: number, code: string | null) {
 }
 
 export function login(player: number, code: string | null = CODE, now = PICKS_TIME): Promise<Response> {
-  return req("/topnerd2026/garage", now, { method: "POST", body: auth(new FormData(), player, code) });
+  return req("/carpool2026/garage", now, { method: "POST", body: auth(new FormData(), player, code) });
 }
 
 export async function cookieFor(player: number): Promise<string> {
@@ -40,10 +40,10 @@ export async function cookieFor(player: number): Promise<string> {
   return res.headers.get("set-cookie")!.split(";")[0];
 }
 
-export const garage = (cookie: string, now = PICKS_TIME, path = "/topnerd2026/garage") => req(path, now, { headers: { cookie } });
+export const garage = (cookie: string, now = PICKS_TIME, path = "/carpool2026/garage") => req(path, now, { headers: { cookie } });
 
 const post = (cookie: string, action: string, body: FormData, now: Date) =>
-  req(`/topnerd2026/garage/${action}`, now, { method: "POST", body, headers: { cookie } });
+  req(`/carpool2026/garage/${action}`, now, { method: "POST", body, headers: { cookie } });
 
 export type Car = { name?: string; price?: string; url?: string; shot?: File | null };
 export function addCar(cookie: string, slot: number | string, c: Car = {}, now = PICKS_TIME): Promise<Response> {
@@ -65,7 +65,7 @@ export function deleteCar(cookie: string, id: number, now = PICKS_TIME): Promise
 export function enter(player: number, picks: (number | null)[], now = PICKS_TIME, code: string | null = CODE): Promise<Response> {
   const f = new FormData();
   picks.forEach((id, slot) => id !== null && f.set(`slot${slot}`, String(id)));
-  return req("/topnerd2026/entry", now, { method: "POST", body: auth(f, player, code) });
+  return req("/carpool2026/entry", now, { method: "POST", body: auth(f, player, code) });
 }
 
 export const carIds = async (player: number) =>
@@ -81,7 +81,7 @@ export async function submitPicks(player: number, slots = [0, 1, 2], cars: Car[]
 export function vote(player: number, target: number, now = VOTING_TIME, code: string | null = CODE): Promise<Response> {
   const f = new FormData();
   f.set("target", String(target));
-  return req("/topnerd2026/vote", now, { method: "POST", body: auth(f, player, code) });
+  return req("/carpool2026/vote", now, { method: "POST", body: auth(f, player, code) });
 }
 
 export type Post = { caption?: string; tags?: string; code?: string | null; json?: boolean };
