@@ -6,11 +6,11 @@ it("form errors are HTML pages with a way back", async () => {
   const wrongCode = await login(a.id, "nope");
   expect(wrongCode.status).toBe(403);
   expect(wrongCode.headers.get("content-type")).toContain("text/html");
-  expect(await wrongCode.text()).toMatch(/Wrong group code.*href="\/carpool2026"/s);
+  expect(await wrongCode.text()).toMatch(/Wrong group code.*href="\/carpool1"/s);
 
   const badCar = await addCar(await cookieFor(a.id), 0, { name: "" });
   expect(badCar.status).toBe(400);
-  expect(await badCar.text()).toMatch(/Name and price are required.*href="\/carpool2026"/s);
+  expect(await badCar.text()).toMatch(/Name and price are required.*href="\/carpool1"/s);
 });
 
 it("a closed stage links to the contest instead of back to the stale form", async () => {

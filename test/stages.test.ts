@@ -44,13 +44,13 @@ it("results view reveals names after votes close", async () => {
 it("contest page links the shared stylesheet and nav", async () => {
   const html = await contest(PICKS_TIME);
   expect(html).toContain('href="/site.css"');
-  expect(html).toMatch(/<nav aria-label="Main">.*href="\/".*href="\/feed".*href="\/carpool2026"/s);
+  expect(html).toMatch(/<nav aria-label="Main">.*href="\/".*href="\/feed".*href="\/carpool1"/s);
 });
 
 it("every stage carries the chat link preview, with an image that exists", async () => {
   for (const now of [PICKS_TIME, VOTING_TIME, RESULTS_TIME]) {
     const html = await contest(now);
-    expect(html).toContain('<meta property="og:title" content="Car Pool 2026: 3 cars, $150,000">');
+    expect(html).toContain('<meta property="og:title" content="CarPool 1: 3 for $150K">');
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
     const image = html.match(/property="og:image" content="https:\/\/carnerdbuddies\.com\/([^"]+)"/)![1];
     expect(Object.keys(import.meta.glob("../public/*.png"))).toContain(`../public/${image}`);
@@ -58,10 +58,15 @@ it("every stage carries the chat link preview, with an image that exists", async
 });
 
 it("old contest links and forms still work", async () => {
-  for (const [method, path] of [["GET", ""], ["GET", "/garage"], ["POST", "/entry"], ["POST", "/garage/add"]]) {
-    const res = await req(`/topnerd2026${path}?x=1`, PICKS_TIME, { method });
-    expect(res.status).toBe(308); // keeps the method and body, so forms open in a tab still submit
-    expect(res.headers.get("location")).toBe(`https://carnerdbuddies.com/carpool2026${path}?x=1`);
-  }
+  for (const old of ["topnerd2026", "carpool2026"])
+    for (const [method, path] of [["GET", ""], ["GET", "/garage"], ["POST", "/entry"], ["POST", "/garage/add"]]) {
+      const res = await req(`/${old}${path}?x=1`, PICKS_TIME, { method });
+      expect(res.status).toBe(308); // keeps the method and body, so forms open in a tab still submit
+      expect(res.headers.get("location")).toBe(`https://carnerdbuddies.com/carpool1${path}?x=1`);
+    }
   expect((await req("/topnerd2026x", PICKS_TIME)).status).toBe(404);
+});
+
+it("contest page shows the name and subtitle", async () => {
+  expect(await contest(PICKS_TIME)).toMatch(/<h1>CarPool 1<\/h1><p class="price">3 for \$150K<\/p>/);
 });

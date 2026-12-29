@@ -12,6 +12,7 @@ const inEntrySlot = (c: { slot: number }, slot: number) => slot === ANY_SLOT || 
 // A car as entered: the player and slot are the entry's, not those it was saved with.
 const ENTRY_CAR = "c.id, e.player_id, e.slot, c.name, c.url, c.price, c.image_key";
 const money = (n: number) => `$${n.toLocaleString("en-US")}`;
+const SUBTITLE = `3 for $${CAP / 1000}K`;
 export const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const fmtET = (d: Date) => d.toLocaleString("en-US", { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" }) + " ET";
@@ -24,19 +25,19 @@ const PENNANTS = Array.from({ length: 24 }, (_, i) => {
 
 // Link preview for iMessage, Google Messages, WhatsApp etc. No dates or stages: chat apps cache it. Image source: docs/share-card.html.
 const SHARE = Object.entries({
-  "og:type": "website", "og:site_name": "Car Nerd Buddies", "og:url": "https://carnerdbuddies.com/carpool2026",
-  "og:title": `Car Pool 2026: 3 cars, ${money(CAP)}`,
+  "og:type": "website", "og:site_name": "Car Nerd Buddies", "og:url": "https://carnerdbuddies.com/carpool1",
+  "og:title": `CarPool 1: ${SUBTITLE}`,
   "og:description": "Pick a daily driver, a sports car and an x-factor. Friends vote, best garage wins.",
-  "og:image": "https://carnerdbuddies.com/carpool2026.png", "og:image:width": "1200", "og:image:height": "630",
-  "og:image:alt": `A red car with ${money(CAP)} painted on its windshield. 3 cars. Best garage wins.`,
+  "og:image": "https://carnerdbuddies.com/carpool1.png", "og:image:width": "1200", "og:image:height": "630",
+  "og:image:alt": `A red car with "${SUBTITLE}" painted on its windshield. Best garage wins.`,
 }).map(([k, v]) => `<meta property="${k}" content="${esc(v)}">`).join("") + `<meta name="twitter:card" content="summary_large_image">`;
 
 // `glass` is painted on the windshield: the one number or name that matters on this page.
-export function page(title: string, glass: string, body: string, status = 200, heading = "Car Pool 2026"): Response {
+export function page(title: string, glass: string, body: string, status = 200, heading = "CarPool 1"): Response {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title>${SHARE}<link rel="preload" href="/fonts/knewave.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site.css"></head><body>
 <header class="lot"><div class="bar"><a class="home" href="/">Car Nerd Buddies</a>
-<nav aria-label="Main"><a href="/">Home</a><a href="/feed">Feed</a><a href="/carpool2026">Car Pool 2026</a></nav></div>
+<nav aria-label="Main"><a href="/">Home</a><a href="/feed">Feed</a><a href="/carpool1">CarPool 1</a></nav></div>
 <svg class="pennants" viewBox="0 0 1200 68" preserveAspectRatio="none" aria-hidden="true">${PENNANTS}<path fill="none" stroke="#12303f" stroke-width="2" d="M0 6Q150 58 300 6Q450 58 600 6Q750 58 900 6Q1050 58 1200 6"/></svg>
 <div class="car"><svg class="shell" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
 <path fill="#d8232a" d="M12 5Q13 1 18 1Q50 -1 82 1Q87 1 88 5L100 100H0Z"/>
@@ -50,7 +51,7 @@ export function page(title: string, glass: string, body: string, status = 200, h
 }
 
 // Going back keeps what was typed; pass retry = false when that form is no longer usable.
-export const fail = (message: string, status: number, retry = true, home = "/carpool2026", heading?: string) =>
+export const fail = (message: string, status: number, retry = true, home = "/carpool1", heading?: string) =>
   page(message, `<p class="shout">Hold on</p>`, `<h2>${esc(message)}</h2><p><a href="${home}"${retry ? ` onclick="history.back();return false"` : ""}>${retry ? "Go back and fix it" : "See the contest"}</a></p>`, status, heading);
 
 type Player = { id: number; name: string };
@@ -112,13 +113,13 @@ async function picksStage(env: Env, me: Player | null): Promise<Response> {
   const choices = SLOTS.map((i) => `<fieldset><legend>${CATEGORIES[i]}</legend>
 ${groups(i).map((g) => `<div class="row">${g.map((c) => pickChoice(c, i, entry.some((e) => e.slot === i && e.id === c.id))).join("")}</div>`).join("<hr>") || "<p>No cars here yet. Add the first one below.</p>"}</fieldset>`).join("");
   const ideas = pickIdeas();
-  return page("Car Pool 2026", `<p class="price">${money(CAP)}</p><p>Buys 3 cars: a daily driver, a sports car and an x-factor.</p>`,
+  return page("CarPool 1", `<p class="price">${SUBTITLE}</p><p>A daily driver, a sports car and an x-factor.</p>`,
     `<h2>Pick your 3 cars</h2><p>Choose from every car the group has saved, aiming for about ${money(CAP)} in total. The x-factor can be any car. Two people can pick the same car.</p>
 <p>Entries close ${fmtET(ENTRIES_CLOSE)}. Nobody sees who picked what until voting ends.</p>
-<form id="pool-form" method="post" action="/carpool2026/entry">${choices}<p id="total" aria-live="polite"></p>
+<form id="pool-form" method="post" action="/carpool1/entry">${choices}<p id="total" aria-live="polite"></p>
 <div class="narrow">${whoForm(all, me)}<p>Submitting replaces any entry you already have.</p><button>Submit my 3 cars</button></div></form>${POOL_SCRIPT}
 <h2>Add your own car</h2><p>Found something better? Save it with a screenshot and it joins the list above for everyone.</p>
-${me ? `<p><a href="/carpool2026/garage">Go to my garage</a></p>` : `<form class="narrow" id="picks-form" method="post" action="/carpool2026/garage">${whoForm(all)}<button>Go to my garage</button></form>`}
+${me ? `<p><a href="/carpool1/garage">Go to my garage</a></p>` : `<form class="narrow" id="picks-form" method="post" action="/carpool1/garage">${whoForm(all)}<button>Go to my garage</button></form>`}
 <h2>Need ideas?</h2><ul class="row">${ideas.map((c) => `<li><span class="sticker">${money(c.price)}</span><h3>${esc(c.name)}</h3></li>`).join("")}</ul>
 <p>Roughly ${money(ideas.reduce((s, c) => s + c.price, 0))} for all three. Reload the page for three more.</p>
 <h2>Who's in</h2>${roster(all, done, "submitted")}`);
@@ -130,7 +131,7 @@ async function votingStage(env: Env): Promise<Response> {
   const body = list.map((s) => `<section class="set"><h2>Set ${s.letter}</h2>${carList(s.picks)}
 <label class="choice"><input type="radio" name="target" value="${s.id}" required> Vote for Set ${s.letter}</label></section>`).join("");
   return page("Vote", `<p class="shout">Pick a set</p><p>Vote for the best one that isn't yours. You can change your vote until ${fmtET(VOTES_CLOSE)}.</p>`,
-    `<form method="post" action="/carpool2026/vote">${body ? `${body}<div class="narrow">${whoForm(all)}<button>Save vote</button></div>` : "<p>No sets were submitted.</p>"}</form>
+    `<form method="post" action="/carpool1/vote">${body ? `${body}<div class="narrow">${whoForm(all)}<button>Save vote</button></div>` : "<p>No sets were submitted.</p>"}</form>
 <h2>Who's voted</h2>${roster(all, voted, "voted")}`);
 }
 
@@ -152,12 +153,12 @@ async function garagePage(env: Env, me: Player): Promise<Response> {
   const total = entry.reduce((s, p) => s + p.price, 0);
   const diff = total - CAP;
   const missing = SLOTS.filter((i) => !entry.some((p) => p.slot === i)).map((i) => CATEGORIES[i].toLowerCase());
-  const garage = cars.length ? `<ul class="row">${cars.map((c) => carItem(c, `<form method="post" action="/carpool2026/garage/delete" data-name="${esc(c.name)}" onsubmit="return confirm('Delete ' + this.dataset.name + ' from the group\\'s cars? This cannot be undone.')"><input type="hidden" name="car" value="${c.id}"><button class="quiet" aria-label="Delete ${esc(c.name)}">🗑️ Delete</button></form>`)).join("")}</ul>` : "<p>Nothing saved yet. Add your first car above.</p>";
+  const garage = cars.length ? `<ul class="row">${cars.map((c) => carItem(c, `<form method="post" action="/carpool1/garage/delete" data-name="${esc(c.name)}" onsubmit="return confirm('Delete ' + this.dataset.name + ' from the group\\'s cars? This cannot be undone.')"><input type="hidden" name="car" value="${c.id}"><button class="quiet" aria-label="Delete ${esc(c.name)}">🗑️ Delete</button></form>`)).join("")}</ul>` : "<p>Nothing saved yet. Add your first car above.</p>";
   return page("My garage", `<p class="price">${money(total)}</p><p>${diff === 0 ? "Right on" : `${money(Math.abs(diff))} ${diff > 0 ? "over" : "under"}`} the ${money(CAP)} cap${missing.length ? `. Still needed: ${missing.join(", ")}.` : ""}</p>`,
-    `<p>Hi ${esc(me.name)}. You can change your garage and entry until ${fmtET(ENTRIES_CLOSE)}. <a href="/carpool2026">Back to the contest</a></p>
+    `<p>Hi ${esc(me.name)}. You can change your garage and entry until ${fmtET(ENTRIES_CLOSE)}. <a href="/carpool1">Back to the contest</a></p>
 <h2>${missing.length ? "My entry so far" : "You're in"}</h2>${entry.length ? carList(entry) : "<p>No cars picked yet.</p>"}
-<p><a href="/carpool2026#pool-form">${missing.length ? "Pick my 3 cars" : "Change my cars"}</a></p>
-<h2>Add a car</h2><p>Everyone can pick the cars you add. Your name isn't shown with them.</p><form class="narrow" method="post" action="/carpool2026/garage/add" enctype="multipart/form-data">
+<p><a href="/carpool1#pool-form">${missing.length ? "Pick my 3 cars" : "Change my cars"}</a></p>
+<h2>Add a car</h2><p>Everyone can pick the cars you add. Your name isn't shown with them.</p><form class="narrow" method="post" action="/carpool1/garage/add" enctype="multipart/form-data">
 <label>Category <select name="slot" required><option value="">Choose…</option>${SLOTS.map((i) => `<option value="${i}">${CATEGORIES[i]}</option>`).join("")}</select></label>
 <label>Name <input name="name" required></label>
 <label>Price (USD) <input name="price" type="number" min="0" step="1" required></label>
@@ -256,19 +257,19 @@ export async function handle(req: Request, env: Env, now: Date): Promise<Respons
   }
   if (kind === "feed") return feed(req, env, url.pathname.split("/").slice(2), url.searchParams);
   if (kind === "feed.json" && !a && req.method === "GET") return feedJson(env);
-  // The contest's old name. 308 keeps form posts intact.
-  if (kind === "topnerd2026") return Response.redirect(`${url.origin}${url.pathname.replace(kind, "carpool2026")}${url.search}`, 308);
-  if (kind !== "carpool2026" || rest.length > 1) return text("Not found", 404);
+  // The contest's old names. 308 keeps form posts intact.
+  if (kind === "topnerd2026" || kind === "carpool2026") return Response.redirect(`${url.origin}${url.pathname.replace(kind, "carpool1")}${url.search}`, 308);
+  if (kind !== "carpool1" || rest.length > 1) return text("Not found", 404);
 
   if (a === "garage") {
     const action = rest[0];
     if (action !== undefined && (req.method !== "POST" || !GARAGE_ACTIONS[action])) return text("Not found", 404);
     if (req.method === "GET" || action) {
       const me = await cookiePlayer(req, env);
-      if (!me || (req.method === "GET" && stage !== "picks")) return back("/carpool2026");
+      if (!me || (req.method === "GET" && stage !== "picks")) return back("/carpool1");
       if (req.method === "GET") return garagePage(env, me);
       if (stage !== "picks") return fail("Entries are closed", 403, false);
-      return (await GARAGE_ACTIONS[action](env, me, await req.formData())) ?? back("/carpool2026/garage");
+      return (await GARAGE_ACTIONS[action](env, me, await req.formData())) ?? back("/carpool1/garage");
     }
   }
   if (rest.length) return text("Not found", 404);
@@ -288,7 +289,7 @@ export async function handle(req: Request, env: Env, now: Date): Promise<Respons
     if (stage !== "picks") return fail("Entries are closed", 403, false);
     const error = a === "entry" ? await saveEntry(env, me, form) : null;
     if (error) return error;
-    const res = back("/carpool2026/garage");
+    const res = back("/carpool1/garage");
     return new Response(null, { status: 303, headers: { location: res.headers.get("location")!, "set-cookie": `${COOKIE}=${me.token}; HttpOnly; Secure; SameSite=Lax; Path=/` } });
   }
   if (stage !== "voting") return fail("Voting is closed", 403, false);
@@ -297,7 +298,7 @@ export async function handle(req: Request, env: Env, now: Date): Promise<Respons
   if (!(await sets(env)).some((s) => s.id === target)) return fail("Unknown set", 400);
   await env.DB.prepare("INSERT INTO votes (voter_id, target_id) VALUES (?, ?) ON CONFLICT(voter_id) DO UPDATE SET target_id = excluded.target_id")
     .bind(me.id, target).run();
-  return Response.redirect(`${url.origin}/carpool2026`, 303);
+  return Response.redirect(`${url.origin}/carpool1`, 303);
 }
 
 export default { fetch: (r: Request, e: Env) => handle(r, e, new Date()) } satisfies ExportedHandler<Env>;
