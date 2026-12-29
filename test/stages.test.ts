@@ -53,7 +53,7 @@ it("every stage carries the chat link preview, with an image that exists", async
     expect(html).toContain('<meta property="og:title" content="CarPool 1: 3 for $150K">');
     expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
     const image = html.match(/property="og:image" content="https:\/\/carnerdbuddies\.com\/([^"]+)"/)![1];
-    expect(Object.keys(import.meta.glob("../public/*.png"))).toContain(`../public/${image}`);
+    expect(Object.keys(import.meta.glob("../public/*.jpg"))).toContain(`../public/${image}`);
   }
 });
 
@@ -67,6 +67,12 @@ it("old contest links and forms still work", async () => {
   expect((await req("/topnerd2026x", PICKS_TIME)).status).toBe(404);
 });
 
-it("contest page shows the name and subtitle", async () => {
-  expect(await contest(PICKS_TIME)).toMatch(/<h1>CarPool 1<\/h1><p class="price">3 for \$150K<\/p>/);
+it("entries page is headed by the cover image, later stages by the windshield", async () => {
+  expect(await contest(PICKS_TIME)).toMatch(/<h1 class="cover"><img src="\/carpool1-cover\.jpg" alt="CarPool 1: 3 for \$150K"/);
+  expect(await contest(VOTING_TIME)).toMatch(/<h1>CarPool 1<\/h1><p class="shout">/);
+});
+
+it("home page carries the same link preview image", () => {
+  const [html] = Object.values(import.meta.glob("../public/index.html", { query: "?raw", import: "default", eager: true })) as string[];
+  expect(html).toContain('<meta property="og:image" content="https://carnerdbuddies.com/carpool1-cover.jpg">');
 });

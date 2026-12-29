@@ -23,28 +23,31 @@ const PENNANTS = Array.from({ length: 24 }, (_, i) => {
   return `<path fill="${["#d8232a", "#ffee32", "#fff", "#1f5fbf"][i % 4]}" d="M${x} ${sag(x)}L${x + 32} ${sag(x + 32)}L${x + 16} ${sag(x + 16) + 32}Z"/>`;
 }).join("");
 
-// Link preview for iMessage, Google Messages, WhatsApp etc. No dates or stages: chat apps cache it. Image source: docs/share-card.html.
+// Link preview for iMessage, Google Messages, WhatsApp etc. No dates or stages: chat apps cache it. They cache the image by URL, so rename it when it changes.
 const SHARE = Object.entries({
   "og:type": "website", "og:site_name": "Car Nerd Buddies", "og:url": "https://carnerdbuddies.com/carpool1",
   "og:title": `CarPool 1: ${SUBTITLE}`,
   "og:description": "Pick a daily driver, a sports car and an x-factor. Friends vote, best garage wins.",
-  "og:image": "https://carnerdbuddies.com/carpool1.png", "og:image:width": "1200", "og:image:height": "630",
-  "og:image:alt": `A red car with "${SUBTITLE}" painted on its windshield. Best garage wins.`,
+  "og:image": "https://carnerdbuddies.com/carpool1-cover.jpg", "og:image:width": "1200", "og:image:height": "630",
+  "og:image:alt": `A blue wagon, a red sports car and a yellow camper van under a CarPool 1 sign. "${SUBTITLE}" is painted on the windshield.`,
 }).map(([k, v]) => `<meta property="${k}" content="${esc(v)}">`).join("") + `<meta name="twitter:card" content="summary_large_image">`;
 
-// `glass` is painted on the windshield: the one number or name that matters on this page.
-export function page(title: string, glass: string, body: string, status = 200, heading = "CarPool 1"): Response {
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}</title>${SHARE}<link rel="preload" href="/fonts/knewave.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site.css"></head><body>
-<header class="lot"><div class="bar"><a class="home" href="/">Car Nerd Buddies</a>
-<nav aria-label="Main"><a href="/">Home</a><a href="/feed">Feed</a><a href="/carpool1">CarPool 1</a></nav></div>
-<svg class="pennants" viewBox="0 0 1200 68" preserveAspectRatio="none" aria-hidden="true">${PENNANTS}<path fill="none" stroke="#12303f" stroke-width="2" d="M0 6Q150 58 300 6Q450 58 600 6Q750 58 900 6Q1050 58 1200 6"/></svg>
+const COVER = `<h1 class="cover"><img src="/carpool1-cover.jpg" alt="CarPool 1: ${SUBTITLE}" width="1200" height="630"></h1>`;
+const windshield = (heading: string, glass: string) => `<svg class="pennants" viewBox="0 0 1200 68" preserveAspectRatio="none" aria-hidden="true">${PENNANTS}<path fill="none" stroke="#12303f" stroke-width="2" d="M0 6Q150 58 300 6Q450 58 600 6Q750 58 900 6Q1050 58 1200 6"/></svg>
 <div class="car"><svg class="shell" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
 <path fill="#d8232a" d="M12 5Q13 1 18 1Q50 -1 82 1Q87 1 88 5L100 100H0Z"/>
 <path fill="#12303f" d="M16 9Q16.5 6 19 6Q50 4 81 6Q83.5 6 84 9L94.5 90Q95 94 92 94Q50 98 8 94Q5 94 5.5 90Z"/>
 <path fill="#fff" opacity=".07" d="M27 5.5H39L27 95.5H11ZM43 5.2H46L35 96H31Z"/>
 <path fill="none" stroke="#000" stroke-width="5" stroke-linecap="round" vector-effect="non-scaling-stroke" d="M20 97L45 90M55 97L80 90"/></svg>
-<div class="glass"><h1>${heading}</h1>${glass}</div></div><div class="hood"></div></header>
+<div class="glass"><h1>${heading}</h1>${glass}</div></div><div class="hood"></div>`;
+
+// `glass` is painted on the windshield: the one number or name that matters on this page. Without it, the contest cover is shown.
+export function page(title: string, glass: string, body: string, status = 200, heading = "CarPool 1"): Response {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(title)}</title>${SHARE}<link rel="preload" href="/fonts/knewave.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site.css"></head><body>
+<header class="lot"><div class="bar"><a class="home" href="/">Car Nerd Buddies</a>
+<nav aria-label="Main"><a href="/">Home</a><a href="/feed">Feed</a><a href="/carpool1">CarPool 1</a></nav></div>
+${glass ? windshield(heading, glass) : COVER}</header>
 <main>${body}</main>
 <footer>&copy; 2026 Car Nerd Buddies. Built by friends, powered by octane.</footer></body></html>`;
   return new Response(html, { status, headers: { "content-type": "text/html; charset=utf-8" } });
@@ -113,8 +116,8 @@ async function picksStage(env: Env, me: Player | null): Promise<Response> {
   const choices = SLOTS.map((i) => `<fieldset><legend>${CATEGORIES[i]}</legend>
 ${groups(i).map((g) => `<div class="row">${g.map((c) => pickChoice(c, i, entry.some((e) => e.slot === i && e.id === c.id))).join("")}</div>`).join("<hr>") || "<p>No cars here yet. Add the first one below.</p>"}</fieldset>`).join("");
   const ideas = pickIdeas();
-  return page("CarPool 1", `<p class="price">${SUBTITLE}</p><p>A daily driver, a sports car and an x-factor.</p>`,
-    `<h2>Pick your 3 cars</h2><p>Choose from every car the group has saved, aiming for about ${money(CAP)} in total. The x-factor can be any car. Two people can pick the same car.</p>
+  return page("CarPool 1", "",
+    `<h2>Pick your 3 cars</h2><p>You need a daily driver, a sports car and an x-factor. Choose from every car the group has saved, aiming for about ${money(CAP)} in total. The x-factor can be any car. Two people can pick the same car.</p>
 <p>Entries close ${fmtET(ENTRIES_CLOSE)}. Nobody sees who picked what until voting ends.</p>
 <form id="pool-form" method="post" action="/carpool1/entry">${choices}<p id="total" aria-live="polite"></p>
 <div class="narrow">${whoForm(all, me)}<p>Submitting replaces any entry you already have.</p><button>Submit my 3 cars</button></div></form>${POOL_SCRIPT}
