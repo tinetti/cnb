@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { stageAt } from "../src/stage";
-import { PICKS_TIME, RESULTS_TIME, VOTING_TIME, contest, req, seed, submitPicks, vote } from "./helpers";
+import { PICKS_TIME, RESULTS_TIME, VOTING_TIME, contest, garages, req, seed, submitPicks, vote } from "./helpers";
 
 it("stageAt: picks at 23:58:59.999 ET Jan 3, voting at 23:59:00.000 ET Jan 3", () => {
   expect(stageAt(new Date("2027-01-03T23:58:59.999-05:00"))).toBe("picks");
@@ -26,7 +26,7 @@ it("voting view shows anonymous sets and who voted, without choices", async () =
   const [a, b, c] = await seed("Ann", "Bob", "Cat");
   await submitPicks(b.id);
   await submitPicks(c.id);
-  await vote(a.id, b.id);
+  await vote(a.id, [(await garages(b.id))[0].id]);
   const html = await contest(VOTING_TIME);
   expect(html).toContain("Set A");
   expect(html).toContain("Set B");

@@ -62,8 +62,9 @@ export function deleteCar(cookie: string, id: number, now = PICKS_TIME): Promise
   return post(cookie, "delete", f, now);
 }
 
-export function enter(player: number, picks: (number | null)[], now = PICKS_TIME, code: string | null = CODE): Promise<Response> {
+export function enter(player: number, picks: (number | null)[], now = PICKS_TIME, code: string | null = CODE, fields: { action?: string; garage?: number } = {}): Promise<Response> {
   const f = new FormData();
+  for (const [k, v] of Object.entries(fields)) f.set(k, String(v));
   picks.forEach((id, slot) => id !== null && f.set(`slot${slot}`, String(id)));
   return req("/carpool1/entry", now, { method: "POST", body: auth(f, player, code) });
 }
@@ -71,16 +72,33 @@ export function enter(player: number, picks: (number | null)[], now = PICKS_TIME
 export const carIds = async (player: number) =>
   (await env.DB.prepare("SELECT id FROM cars WHERE player_id = ? ORDER BY id").bind(player).all<{ id: number }>()).results.map((r) => r.id);
 
-// Adds one car per listed slot; a category's only car is picked automatically.
+export const save = (player: number, picks: number[]) => enter(player, picks, PICKS_TIME, CODE, { action: "save" });
+export const edit = (player: number, garage: number, picks: number[], now = PICKS_TIME) => enter(player, picks, now, CODE, { garage });
+
+export type Garage = { id: number; cars: number[]; submitted: number };
+export const garages = async (player: number): Promise<Garage[]> =>
+  (await env.DB.prepare("SELECT * FROM garages WHERE player_id = ? ORDER BY id").bind(player).all<Record<string, number>>()).results
+    .map((g) => ({ id: g.id, cars: [g.daily_id, g.sports_id, g.xfactor_id], submitted: g.submitted }));
+
+export function manage(cookie: string, action: "submit" | "withdraw" | "remove", id: number, now = PICKS_TIME): Promise<Response> {
+  const f = new FormData();
+  f.set("garage", String(id));
+  return post(cookie, action, f, now);
+}
+
+// Adds one car per listed slot, and submits them as a garage when all three are there.
 export async function submitPicks(player: number, slots = [0, 1, 2], cars: Car[] = []): Promise<number[]> {
   const cookie = await cookieFor(player);
   for (const [i, s] of slots.entries()) await addCar(cookie, s, cars[i]);
-  return carIds(player);
+  const ids = await carIds(player);
+  if (slots.length === 3) await enter(player, ids);
+  return ids;
 }
 
-export function vote(player: number, target: number, now = VOTING_TIME, code: string | null = CODE): Promise<Response> {
+// Ranks garages 1st, 2nd and 3rd, in the order given.
+export function vote(player: number, picks: (number | null)[], now = VOTING_TIME, code: string | null = CODE): Promise<Response> {
   const f = new FormData();
-  f.set("target", String(target));
+  picks.forEach((id, i) => id !== null && f.set(`rank${i + 1}`, String(id)));
   return req("/carpool1/vote", now, { method: "POST", body: auth(f, player, code) });
 }
 

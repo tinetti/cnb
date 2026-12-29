@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { expect, it } from "vitest";
-import { PICKS_TIME, VOTING_TIME, addCar, carIds, contest, cookieFor, deleteCar, enter, garage, login, png, seed, submitPicks, vote } from "./helpers";
+import { PICKS_TIME, VOTING_TIME, addCar, carIds, contest, cookieFor, deleteCar, enter, garage, garages, login, png, seed, submitPicks } from "./helpers";
 
 const n = (t: string) => env.DB.prepare(`SELECT COUNT(*) n FROM ${t}`).first("n");
 
@@ -72,18 +72,6 @@ it("garage shows entry total vs cap", async () => {
   expect(await (await garage(await cookieFor(a.id))).text()).toMatch(/\$200,000.*\$50,000 over/s);
 });
 
-it("delete removes the car, its image and clears the entry slot", async () => {
-  const [a] = await seed("Ann");
-  const [id] = await submitPicks(a.id);
-  const c = await cookieFor(a.id);
-  const key = await env.DB.prepare("SELECT image_key FROM cars WHERE id = ?").bind(id).first<string>("image_key");
-  expect((await deleteCar(c, id)).status).toBe(303);
-  expect(await carIds(a.id)).not.toContain(id);
-  expect(await env.SHOTS.get(key!)).toBeNull();
-  expect(await n("entries")).toBe(2);
-  expect(await contest(PICKS_TIME)).toMatch(/Ann[^<]*not yet/);
-});
-
 it("each garage car has a trash button that asks for confirmation, with the name escaped", async () => {
   const [a] = await seed("Ann");
   const c = await cookieFor(a.id);
@@ -93,28 +81,13 @@ it("each garage car has a trash button that asks for confirmation, with the name
   expect(html).toContain("🗑️ Delete</button>");
 });
 
-const entry = (player: number) =>
-  env.DB.prepare("SELECT slot, car_id FROM entries WHERE player_id = ? ORDER BY slot").bind(player).all().then((r) => r.results);
-
-it("the first car in a category becomes the entry; later ones don't replace it", async () => {
+it("delete removes the car and its image", async () => {
   const [a] = await seed("Ann");
-  const c = await cookieFor(a.id);
-  await addCar(c, 1);
-  const [first] = await carIds(a.id);
-  expect(await entry(a.id)).toEqual([{ slot: 1, car_id: first }]);
-  await addCar(c, 1);
-  expect(await entry(a.id)).toEqual([{ slot: 1, car_id: first }]);
-});
-
-it("deleting down to one car in a category selects the one left", async () => {
-  const [a] = await seed("Ann");
-  const c = await cookieFor(a.id);
-  for (let i = 0; i < 3; i++) await addCar(c, 1);
-  const [x, y, z] = await carIds(a.id);
-  await deleteCar(c, x);
-  expect(await entry(a.id)).toEqual([]);
-  await deleteCar(c, y);
-  expect(await entry(a.id)).toEqual([{ slot: 1, car_id: z }]);
+  const [id] = await submitPicks(a.id, [0]);
+  const key = await env.DB.prepare("SELECT image_key FROM cars WHERE id = ?").bind(id).first<string>("image_key");
+  expect((await deleteCar(await cookieFor(a.id), id)).status).toBe(303);
+  expect(await carIds(a.id)).toEqual([]);
+  expect(await env.SHOTS.get(key!)).toBeNull();
 });
 
 it("cannot delete someone else's car", async () => {
@@ -122,12 +95,6 @@ it("cannot delete someone else's car", async () => {
   const [id] = await submitPicks(b.id, [0]);
   await deleteCar(await cookieFor(a.id), id);
   expect(await carIds(b.id)).toEqual([id]);
-});
-
-it("incomplete entry is not votable", async () => {
-  const [a, b] = await seed("Ann", "Bob");
-  await submitPicks(b.id, [0, 1]);
-  expect((await vote(a.id, b.id)).status).toBe(400);
 });
 
 it("garage closed after entries close", async () => {
@@ -146,7 +113,7 @@ it("any car can be the x-factor, but not one already in the entry", async () => 
   await addCar(c, 0);
   const [daily, sports, spare] = await carIds(a.id);
   expect((await enter(a.id, [daily, sports, spare])).status).toBe(303);
-  expect(await entry(a.id)).toEqual([{ slot: 0, car_id: daily }, { slot: 1, car_id: sports }, { slot: 2, car_id: spare }]);
+  expect((await garages(a.id)).map((g) => g.cars)).toEqual([[daily, sports, spare]]);
   expect((await enter(a.id, [daily, sports, daily])).status).toBe(400);
 });
 
@@ -160,14 +127,4 @@ it("x-factor choices list x-factor cars, then sports cars, then dailies, with br
   await addCar(c, 1, { name: "CarSport" });
   await addCar(c, 2, { name: "CarXtwo" });
   expect(await layout()).toEqual(["CarX", "CarXtwo", "<hr>", "CarSport", "<hr>", "CarDaily"]);
-});
-
-it("a lone car already used as the x-factor is not auto-picked again", async () => {
-  const [a] = await seed("Ann");
-  const c = await cookieFor(a.id);
-  for (const slot of [0, 0, 1]) await addCar(c, slot);
-  const [daily, x, sports] = await carIds(a.id);
-  await enter(a.id, [daily, sports, x]);
-  await deleteCar(c, daily);
-  expect(await entry(a.id)).toEqual([{ slot: 1, car_id: sports }, { slot: 2, car_id: x }]);
 });

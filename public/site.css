@@ -90,6 +90,14 @@ button.quiet:hover { color: #a5141a; border-color: currentColor; }
 fieldset .choice { margin-top: 0; }
 fieldset hr { margin: 1.25rem 0; border: 0; border-top: 2px solid var(--line); }
 
+.ranks { display: flex; gap: .5rem; margin: 1.25rem 0 0; }
+.ranks .choice, .ranks .choice + .choice { flex: 1; justify-content: center; gap: .4rem; margin: 0; padding: .85rem .4rem; overflow-wrap: normal; }
+.garage .row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; margin-top: .75rem; }
+.garage .sticker { padding: .2rem .4rem; font-size: clamp(1rem, 4.2vw, 1.9rem); }
+.garage .row h3 { font-size: 1rem; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; margin-top: 1rem; }
+.actions button.quiet { margin-top: 0; }
+
 .pick { gap: .85rem; margin: 0; padding: .6rem .75rem; }
 .pick + .pick { margin: 0; }
 .pick img { flex: none; width: 5.5rem; aspect-ratio: 4 / 3; object-fit: cover; background: var(--concrete); }

@@ -1,0 +1,313 @@
+{
+  "projectName": "Multiple CarPool Entries",
+  "slug": "multiple-entries",
+  "date": "2026-12-28",
+  "status": "Approved",
+  "approvalMode": "express",
+  "approvedOn": "2026-12-28",
+  "gates": {
+    "dimensions": [
+      {
+        "key": "problem",
+        "label": "Problem Clarity",
+        "status": "ready",
+        "evidence": "Entries are keyed by player and slot, so a player with a second idea must overwrite their first; the live database has 2 complete entries from 7 players and 12 pooled cars."
+      },
+      {
+        "key": "goals",
+        "label": "Goal Definition",
+        "status": "ready",
+        "evidence": "User chose any number of saved garages with up to 5 submitted per person, edit and delete until entries close, and ranked voting worth 3, 2 and 1 points."
+      },
+      {
+        "key": "criteria",
+        "label": "Success Criteria",
+        "status": "ready",
+        "evidence": "Every rule maps to a named vitest case; only the phone check of the live page needs a person."
+      },
+      {
+        "key": "scope",
+        "label": "Scope Boundaries",
+        "status": "ready",
+        "evidence": "User settled the entry limit, ballot rules, tie-break, automatic entry and vote layout; deadlines, category rules and the car pool stay as they are."
+      },
+      {
+        "key": "consistency",
+        "label": "Consistency",
+        "status": "ready",
+        "evidence": "Automatic picks conflicted with several entries per person and the user chose to remove them; the live database has no votes, so changing vote storage loses none."
+      }
+    ]
+  },
+  "problem": [
+    "A CarPool 1 player can hold only one entry. Anyone with a second idea has to overwrite their first, because submitting again replaces the three cars they already picked.",
+    "Votes are stored against a person, not an entry, so several entries per person would be impossible to tell apart in voting and results. More sets with the same 7 voters would also make ties more common under one vote each."
+  ],
+  "goals": [
+    "A player can save any number of 3-car garages and submit up to 5 of them, and can edit, submit, withdraw or delete each one until entries close on 2027-01-03 23:59 America/New_York",
+    "Each submitted garage is its own set in voting and results, and each voter ranks up to 3 sets that aren't theirs for 3, 2 and 1 points",
+    "The 2 entries already in the live database carry over as submitted garages"
+  ],
+  "successCriteria": [
+    {
+      "criterion": "Full test suite passes",
+      "check": {
+        "cmd": "npm test",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Typecheck passes",
+      "check": {
+        "cmd": "npx tsc --noEmit",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "A player submits several different entries; each is listed in their garage with its total and appears as its own set in voting and results",
+      "check": {
+        "cmd": "grep -q '^it(\"one player can submit several entries\"' test/entries.test.ts && npx vitest run test/entries.test.ts -t 'one player can submit several entries'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "A player can save more than 5 garages, but submitting a 6th is rejected, whether from the picker or the garage page. Withdrawing or deleting a submitted one frees a place",
+      "check": {
+        "cmd": "grep -q '^it(\"only 5 garages can be submitted\"' test/entries.test.ts && npx vitest run test/entries.test.ts -t 'only 5 garages can be submitted'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "A saved garage that isn't submitted never appears in voting or results, can't receive votes, and doesn't mark its owner as submitted on the contest page",
+      "check": {
+        "cmd": "grep -q '^it(\"saved garages do not compete\"' test/entries.test.ts && npx vitest run test/entries.test.ts -t 'saved garages do not compete'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Editing a submitted garage keeps it submitted, and editing a saved one keeps it saved",
+      "check": {
+        "cmd": "grep -q '^it(\"editing keeps submitted status\"' test/entries.test.ts && npx vitest run test/entries.test.ts -t 'editing keeps submitted status'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "A player cannot submit the same three cars twice, even with the sports car and x-factor swapped, whether by adding or editing. Saving an entry unchanged or swapping its own two cars is allowed, and another player can enter those cars",
+      "check": {
+        "cmd": "grep -q '^it(\"same three cars rejected\"' test/entries.test.ts && npx vitest run test/entries.test.ts -t 'same three cars rejected'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Edit opens the picker with that entry's cars chosen, and saving changes that entry and no other",
+      "check": {
+        "cmd": "grep -q '^it(\"editing changes only that entry\"' test/entries.test.ts && npx vitest run test/entries.test.ts -t 'editing changes only that entry'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Another player cannot edit or delete an entry, and nobody can once entries close",
+      "check": {
+        "cmd": "grep -q '^it(\"only the owner can edit or delete an entry\"' test/entries.test.ts && npx vitest run test/entries.test.ts -t 'only the owner can edit or delete an entry'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Deleting one of two entries removes only that one; the other is unchanged and the cars stay in the pool",
+      "check": {
+        "cmd": "grep -q '^it(\"deleting an entry leaves the others\"' test/entries.test.ts && npx vitest run test/entries.test.ts -t 'deleting an entry leaves the others'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "A car used in any entry, including its owner's, cannot be deleted until it is out of every entry",
+      "check": {
+        "cmd": "grep -q '^it(\"cars in an entry cannot be deleted\"' test/entries.test.ts && npx vitest run test/entries.test.ts -t 'cars in an entry cannot be deleted'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Saving a car in each category creates no entry",
+      "check": {
+        "cmd": "grep -q '^it(\"adding cars does not create an entry\"' test/entries.test.ts && npx vitest run test/entries.test.ts -t 'adding cars does not create an entry'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "1st, 2nd and 3rd choices score 3, 2 and 1 points, and voting again replaces the whole ballot",
+      "check": {
+        "cmd": "grep -q '^it(\"ranked ballot scores 3, 2 and 1\"' test/votes.test.ts && npx vitest run test/votes.test.ts -t 'ranked ballot scores 3, 2 and 1'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "A ballot is rejected, leaving any saved ballot unchanged, if it has no 1st choice, ranks a set twice, includes the voter's own entry or names an unknown set; 2nd and 3rd are optional",
+      "check": {
+        "cmd": "grep -q '^it(\"ballot validation\"' test/votes.test.ts && npx vitest run test/votes.test.ts -t 'ballot validation'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Equal points are decided by the number of 1st choices; if those are equal too, the sets are co-champions. Results show each set's points and 1st choices",
+      "check": {
+        "cmd": "grep -q '^it(\"ties go to most 1st choices\"' test/votes.test.ts && npx vitest run test/votes.test.ts -t 'ties go to most 1st choices'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "The voting page's sets show no owner name or player id, set order doesn't depend on who submitted or when and stays the same between page loads, and sets past Z have unique letters",
+      "check": {
+        "cmd": "grep -q '^it(\"voting page hides owners\"' test/votes.test.ts && npx vitest run test/votes.test.ts -t 'voting page hides owners'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Starting from the schema at 0004 with two complete entries and one incomplete one, migration 0005 creates exactly two submitted garages with the same players and cars",
+      "check": {
+        "cmd": "grep -q '^it(\"existing entries carry over\"' test/migration.test.ts && npx vitest run test/migration.test.ts -t 'existing entries carry over'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "The live flow works on a phone",
+      "check": {
+        "judgment": "John opens the live contest page on his phone, saves two garages, submits both, withdraws one, edits one, deletes one, and sees the list update each time"
+      }
+    },
+    {
+      "criterion": "The voting buttons are clear and a choice can be cleared",
+      "check": {
+        "judgment": "John opens a local preview with sample sets and a locally changed, never committed, entry deadline, taps 1st, 2nd and 3rd on different sets, and clears one"
+      }
+    }
+  ],
+  "scope": {
+    "mvp": [
+      {
+        "item": "The picker offers Submit and Save for later; a player can save any number of garages and submit up to 5",
+        "reason": "User choice: save multiple, submit 5"
+      },
+      {
+        "item": "One player can't enter the same three cars twice",
+        "reason": "A double submit would otherwise create a second identical entry that splits its own votes"
+      },
+      {
+        "item": "Voting sets are ordered by total price, each with a unique letter",
+        "reason": "Ordering by player would put one person's entries side by side and hint at who owns them; 7 players with 5 garages each can run past Z"
+      },
+      {
+        "item": "The garage page lists every garage with its total, whether it is submitted, and Edit, Delete and Submit or Withdraw, plus a count such as 2 of 5 submitted",
+        "reason": "User chose edit and delete; the status must be obvious so nobody forgets to submit"
+      },
+      {
+        "item": "Entries come only from the picker; automatic picks are removed",
+        "reason": "User choice; an automatic pick has no clear target once there are several entries"
+      },
+      {
+        "item": "A car in any saved or submitted garage can't be deleted, including your own",
+        "reason": "Every garage stays complete; the message says to change or delete the garage first"
+      },
+      {
+        "item": "1st, 2nd and 3rd buttons under each set, with only 1st required and a tap to clear",
+        "reason": "User chose choosing next to the cars"
+      },
+      {
+        "item": "Results rank sets by points, then 1st choices, and show both",
+        "reason": "User chose the tie-break; showing both explains the order"
+      },
+      {
+        "item": "New tables for entries and ballots, with existing entries copied",
+        "reason": "Current tables allow one entry and one vote per player"
+      }
+    ],
+    "full": [],
+    "stretch": [],
+    "future": [],
+    "outOfScope": [
+      {
+        "item": "Saving unfinished garages with fewer than 3 cars",
+        "reason": "Not requested; every saved garage is ready to submit"
+      },
+      {
+        "item": "Submitting saved garages automatically when entries close",
+        "reason": "Submitting is the player's choice"
+      },
+      {
+        "item": "Combining a person's points across their entries",
+        "reason": "Each entry competes on its own"
+      },
+      {
+        "item": "Stopping one person from taking several top places, or a voter from ranking several sets by the same person",
+        "reason": "Owners are hidden during voting, and entries stand alone"
+      },
+      {
+        "item": "Changes to deadlines, category rules, the car pool or the $150k target",
+        "reason": "Not part of the request"
+      }
+    ]
+  },
+  "decisions": [
+    {
+      "decision": "Save any number of garages, submit up to 5",
+      "rejected": "Unlimited submissions; up to 3; up to 2",
+      "reason": "User first chose no limit, then changed it to 5 submitted with extra ones saved"
+    },
+    {
+      "decision": "Rank your top 3 for 3, 2 and 1 points",
+      "rejected": "One vote each; vote for any you like",
+      "reason": "User choice; separates close sets when there are many"
+    },
+    {
+      "decision": "Edit and delete each entry",
+      "rejected": "Delete only",
+      "reason": "Changing one car shouldn't mean picking all three again"
+    },
+    {
+      "decision": "Only a 1st choice is required",
+      "rejected": "All three required",
+      "reason": "Works even when fewer than three sets are available to a voter"
+    },
+    {
+      "decision": "Ties go to the most 1st choices, then co-champions",
+      "rejected": "Always co-champions",
+      "reason": "User choice; fewer shared wins"
+    },
+    {
+      "decision": "Remove automatic picks",
+      "rejected": "Keep them for the first entry",
+      "reason": "Every entry is deliberate and complete"
+    },
+    {
+      "decision": "Vote buttons on each set",
+      "rejected": "Dropdowns at the bottom",
+      "reason": "Choose while looking at the cars"
+    },
+    {
+      "decision": "Create new tables first and drop the old ones in a second migration after the deploy",
+      "rejected": "Replace the tables in one migration",
+      "reason": "Migrations run before the deploy, so replacing them would break the live site in between; the old entries table must still go, because its foreign keys would block deleting cars"
+    },
+    {
+      "decision": "Block one player from entering the same three cars twice",
+      "rejected": "Allow it and rely on Delete",
+      "reason": "Submitting twice by accident used to be harmless because it replaced the entry"
+    },
+    {
+      "decision": "Build directly on main",
+      "rejected": "An ideation/ isolation branch",
+      "reason": "The repo's CLAUDE.md requires working on main, where each commit deploys"
+    }
+  ],
+  "execution": {
+    "strategy": "Sequential",
+    "phases": [
+      {
+        "title": "Multiple entries and ranked voting",
+        "risk": "medium",
+        "blocking": true,
+        "specPath": "docs/ideation/multiple-entries/spec.md",
+        "notes": "Apply migration 0005 to the live database immediately before the commit that deploys the code. After the deploy, compare every complete old entry with the new table by player and cars, and copy over anything saved in between without overwriting newer edits. Only then create migration 0006, which drops the old tables, as its own apply and commit: the apply command runs every pending file. Test cleanup moves to the new tables. Review the diff so only tests for replaced behavior are rewritten."
+      }
+    ]
+  }
+}
