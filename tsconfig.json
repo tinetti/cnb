@@ -7,7 +7,7 @@
     "noEmit": true,
     "skipLibCheck": true,
     "lib": ["es2022"],
-    "types": ["@cloudflare/workers-types", "@cloudflare/vitest-pool-workers/types"]
+    "types": ["@cloudflare/workers-types", "@cloudflare/vitest-pool-workers/types", "vite/types/importMeta.d.ts"]
   },
   "include": ["src", "test", "scripts", "vitest.config.ts"]
 }

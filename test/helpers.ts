@@ -2,8 +2,8 @@ import { env } from "cloudflare:workers";
 import { handle } from "../src/index";
 
 export const PICKS_TIME = new Date("2026-12-22T12:00:00Z");
-export const VOTING_TIME = new Date("2026-12-30T12:00:00Z");
-export const RESULTS_TIME = new Date("2027-01-05T12:00:00Z");
+export const VOTING_TIME = new Date("2027-01-06T12:00:00Z");
+export const RESULTS_TIME = new Date("2027-01-12T12:00:00Z");
 export const CODE = "test-code";
 
 export async function seed(...names: string[]): Promise<{ id: number }[]> {
@@ -62,24 +62,20 @@ export function deleteCar(cookie: string, id: number, now = PICKS_TIME): Promise
   return post(cookie, "delete", f, now);
 }
 
-export function saveEntry(cookie: string, picks: (number | null)[], now = PICKS_TIME): Promise<Response> {
+export function enter(player: number, picks: (number | null)[], now = PICKS_TIME, code: string | null = CODE): Promise<Response> {
   const f = new FormData();
-  picks.forEach((id, slot) => f.set(`slot${slot}`, id === null ? "" : String(id)));
-  return post(cookie, "entry", f, now);
+  picks.forEach((id, slot) => id !== null && f.set(`slot${slot}`, String(id)));
+  return req("/topnerd2026/entry", now, { method: "POST", body: auth(f, player, code) });
 }
 
 export const carIds = async (player: number) =>
   (await env.DB.prepare("SELECT id FROM cars WHERE player_id = ? ORDER BY id").bind(player).all<{ id: number }>()).results.map((r) => r.id);
 
-// Adds one car per listed slot and puts them all in the entry.
+// Adds one car per listed slot; a category's only car is picked automatically.
 export async function submitPicks(player: number, slots = [0, 1, 2], cars: Car[] = []): Promise<number[]> {
   const cookie = await cookieFor(player);
   for (const [i, s] of slots.entries()) await addCar(cookie, s, cars[i]);
-  const ids = await carIds(player);
-  const entry: (number | null)[] = [null, null, null];
-  slots.forEach((s, i) => (entry[s] = ids[i]));
-  await saveEntry(cookie, entry);
-  return ids;
+  return carIds(player);
 }
 
 export function vote(player: number, target: number, now = VOTING_TIME, code: string | null = CODE): Promise<Response> {

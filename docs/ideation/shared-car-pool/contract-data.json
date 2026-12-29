@@ -1,0 +1,245 @@
+{
+  "projectName": "Shared Car Pool",
+  "slug": "shared-car-pool",
+  "date": "2026-12-28",
+  "status": "Approved",
+  "gates": {
+    "dimensions": [
+      {
+        "key": "problem",
+        "label": "Problem Clarity",
+        "status": "ready",
+        "evidence": "The live database shows 2 of 7 players entered by the Dec 27 deadline, and the other 5 have no saved cars at all."
+      },
+      {
+        "key": "goals",
+        "label": "Goal Definition",
+        "status": "ready",
+        "evidence": "User chose a single-form entry from a shared pool, entries reopened to 2027-01-03 23:59 ET and voting to 2027-01-10 23:59 ET."
+      },
+      {
+        "key": "criteria",
+        "label": "Success Criteria",
+        "status": "ready",
+        "evidence": "Each rule maps to a vitest case in test/pool.test.ts, test/garage.test.ts or test/stages.test.ts, or to a curl of the live contest page."
+      },
+      {
+        "key": "scope",
+        "label": "Scope Boundaries",
+        "status": "ready",
+        "evidence": "User chose nameless cars, a public pool, today's category rule and allowing identical trios; own-car entry is kept."
+      },
+      {
+        "key": "consistency",
+        "label": "Consistency",
+        "status": "ready",
+        "evidence": "The old rule hiding cars until entries close is replaced by a public pool that doesn't show who saved or entered a car; voting pages still show no names, and the existing page-source leak of player ids is recorded as accepted."
+      }
+    ]
+  },
+  "problem": [
+    "Only Johnny and Austin entered Top Car Nerd 2026 before entries closed on Dec 27. The other five players never saved a car. With two sets, the two entrants can only vote for each other.",
+    "Entering today means finding three listings and, for each one, typing a name and price and uploading a screenshot. That is a lot of work for a casual participant. Twelve cars are already saved, but only their owners can enter them."
+  ],
+  "goals": [
+    "A player with an empty garage can submit a complete 3-car entry from one form on the contest page, with no uploads",
+    "Every saved car, existing and new, is in the shared pool and visible to anyone while entries are open, without showing on the page who saved it or who entered it",
+    "Entries reopen until 2027-01-03 23:59 America/New_York and voting runs until 2027-01-10 23:59 America/New_York"
+  ],
+  "successCriteria": [
+    {
+      "criterion": "Full test suite passes. Only tests for replaced behavior are rewritten: the old deadlines, no cars on the public entries page, rejecting another player's car, hiding images during entries, and the garage entry form",
+      "check": {
+        "cmd": "npm test",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Typecheck passes (it fails on main today at test/stages.test.ts:57)",
+      "check": {
+        "cmd": "npx tsc --noEmit",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "A player with no saved cars submits three pooled cars using the action and field names in the rendered form, and they appear as that player's own set in voting and results",
+      "check": {
+        "cmd": "grep -q 'enters with only pooled cars' test/pool.test.ts && npx vitest run test/pool.test.ts -t 'enters with only pooled cars'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "During entries, with no cookie, every saved car is in the pool form and its image loads; each car's markup has no player name or player id",
+      "check": {
+        "cmd": "grep -q 'pool is public and nameless' test/pool.test.ts && npx vitest run test/pool.test.ts -t 'pool is public and nameless'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "The contest form rejects a wrong group code, fewer than 3 cars, the same car twice and a car in the wrong category; once entries close it returns 403, leaves entries unchanged and is no longer shown",
+      "check": {
+        "cmd": "grep -q 'contest form validation' test/pool.test.ts && npx vitest run test/pool.test.ts -t 'contest form validation'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Submitting again replaces the whole entry, and a signed-in player's current picks are preselected",
+      "check": {
+        "cmd": "grep -q 'resubmitting replaces the entry' test/pool.test.ts && npx vitest run test/pool.test.ts -t 'resubmitting replaces the entry'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "A car in another player's entry cannot be deleted by the person who saved it",
+      "check": {
+        "cmd": "grep -q 'cannot delete a car someone else entered' test/pool.test.ts && npx vitest run test/pool.test.ts -t 'cannot delete a car someone else entered'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Automatic picks still work for a car that another player has entered",
+      "check": {
+        "cmd": "grep -q 'auto-pick ignores other entries' test/pool.test.ts && npx vitest run test/pool.test.ts -t 'auto-pick ignores other entries'",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "Stages switch exactly at 2027-01-03 23:59 ET and 2027-01-10 23:59 ET",
+      "check": {
+        "cmd": "grep -q 'Jan 10' test/stages.test.ts && npx vitest run test/stages.test.ts",
+        "expect": "exits 0"
+      }
+    },
+    {
+      "criterion": "The live form works on a phone",
+      "check": {
+        "judgment": "John opens the live contest page on his phone, checks the photos, running total and preselected picks, submits his entry and sees it saved"
+      }
+    }
+  ],
+  "scope": {
+    "mvp": [
+      {
+        "item": "Contest page form: pooled cars with photo, price and listing under each category, a running total against $150k, then name, group code and one submit; a signed-in player's current picks are preselected, and the page says submitting replaces any earlier entry",
+        "reason": "User chose one form on the contest page"
+      },
+      {
+        "item": "All saved cars are pooled automatically with images served publicly during entries; entries may use any pooled car",
+        "reason": "The core request; entries already reference cars by id, so no migration"
+      },
+      {
+        "item": "Voting sets grouped by the entrant instead of the person who saved the car",
+        "reason": "Pooled picks would otherwise land in the wrong set"
+      },
+      {
+        "item": "Garage page keeps add and delete, and shows the current entry read-only with a link to the contest form",
+        "reason": "One picker instead of two; the old form would erase pooled picks on save"
+      },
+      {
+        "item": "Automatic picks check only that player's own entry",
+        "reason": "Someone else entering your car must not stop it being picked for you"
+      },
+      {
+        "item": "Refuse to delete a car that is in another player's entry",
+        "reason": "Deleting it would silently break their entry"
+      },
+      {
+        "item": "New deadlines and updated page copy",
+        "reason": "Entries are closed, and the page promises nobody sees cars until the deadline"
+      }
+    ],
+    "full": [],
+    "stretch": [],
+    "outOfScope": [
+      {
+        "item": "Showing who saved a car, or pick counts",
+        "reason": "User chose cars only; names would hint at who owns a set"
+      },
+      {
+        "item": "Blocking identical trios",
+        "reason": "User chose to allow them"
+      },
+      {
+        "item": "Any car in any category",
+        "reason": "User kept today's category rule"
+      },
+      {
+        "item": "Making the screenshot optional or scraping listings",
+        "reason": "Pooled cars already need no upload"
+      },
+      {
+        "item": "Reminders or notifications",
+        "reason": "John can nudge the group chat"
+      },
+      {
+        "item": "Hiding owners from someone who reads the voting page's source",
+        "reason": "Already possible today: player ids are in the vote form and the name list. Accepted for a contest among friends"
+      }
+    ],
+    "future": []
+  },
+  "decisions": [
+    {
+      "decision": "Entries to Jan 3, voting to Jan 10",
+      "rejected": "Jan 1 and Jan 3; Jan 10 and Jan 17",
+      "reason": "Covers the holiday weekend with a full week to vote, without a deadline that is easy to put off"
+    },
+    {
+      "decision": "Pool shows cars only",
+      "rejected": "Show who saved it; show names and pick counts",
+      "reason": "Keeps voting reasonably anonymous"
+    },
+    {
+      "decision": "Anyone with the link can browse the pool",
+      "rejected": "Only after signing in",
+      "reason": "No step in front of the cars; the group code is needed only to submit"
+    },
+    {
+      "decision": "One form on the contest page",
+      "rejected": "Browse there, then pick in the garage",
+      "reason": "One page and one submit"
+    },
+    {
+      "decision": "Keep today's category rule",
+      "rejected": "Any car in any category",
+      "reason": "Short lists and no rule change"
+    },
+    {
+      "decision": "Allow identical trios",
+      "rejected": "Block exact copies",
+      "reason": "User choice; nobody is turned away"
+    },
+    {
+      "decision": "Entries point at the shared car row",
+      "rejected": "Copy the car into each player's garage",
+      "reason": "No migration, duplicate rows or duplicate images"
+    },
+    {
+      "decision": "Build directly on main",
+      "rejected": "An ideation/ isolation branch",
+      "reason": "The repo's CLAUDE.md requires working on main, where each commit deploys"
+    },
+    {
+      "decision": "Contest form is the only entry picker",
+      "rejected": "Keeping a second picker on the garage page",
+      "reason": "Two critics noted no goal needs it; preselected picks keep editing easy"
+    },
+    {
+      "decision": "Ask John before clearing any votes cast before the site reopens",
+      "rejected": "Silently keeping or deleting them",
+      "reason": "A vote is stored against a player, so it would carry over to whatever that player enters later"
+    }
+  ],
+  "execution": {
+    "strategy": "Sequential",
+    "phases": [
+      {
+        "title": "Shared pool and reopened entries",
+        "risk": "medium",
+        "blocking": true,
+        "specPath": "docs/ideation/shared-car-pool/spec.md",
+        "notes": "src/index.ts, src/stage.ts, public/site.css, test/helpers.ts times and tests. One commit on main, which deploys. No D1 migration. Count votes with wrangler d1 execute --remote at deploy and ask John if there are any. After deploy, curl the contest page once for id=\"pool-form\" and /img/ sources."
+      }
+    ]
+  }
+}

@@ -88,6 +88,14 @@ button.quiet:hover { color: #a5141a; border-color: currentColor; }
 fieldset .choice { margin-top: 0; }
 fieldset hr { margin: 1.25rem 0; border: 0; border-top: 2px solid var(--line); }
 
+.pick { gap: .85rem; margin: 0; padding: .6rem .75rem; }
+.pick + .pick { margin: 0; }
+.pick img { flex: none; width: 5.5rem; aspect-ratio: 4 / 3; object-fit: cover; background: var(--concrete); }
+.pick a { display: inline-block; margin-right: .75rem; padding: .2rem 0; font-size: 1rem; }
+.pick:has(:disabled) { opacity: .5; }
+#pool-form .row { gap: .6rem; }
+#total { position: sticky; bottom: 0; z-index: 1; margin: 0 0 1.5rem; padding: .7rem 1rem; font-weight: 700; color: var(--white); background: var(--glass); border-radius: 4px; }
+
 .roster { columns: 14rem; padding: 0; margin: 0; list-style: none; }
 .roster li { break-inside: avoid; padding: .2rem 0; }
 .roster li::before { content: ""; display: inline-block; width: .8rem; height: .95rem; margin-right: .6rem; clip-path: polygon(0 0, 100% 0, 50% 100%); background: var(--line); }

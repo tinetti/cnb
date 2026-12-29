@@ -9,8 +9,8 @@ const CATEGORIES = ["Daily driver", "Sports car", "X-factor"];
 const SLOTS = CATEGORIES.map((_, i) => i);
 const ANY_SLOT = 2; // the x-factor can be any car in the garage
 const inEntrySlot = (c: { slot: number }, slot: number) => slot === ANY_SLOT || c.slot === slot;
-// A car as entered: its slot is the entry slot, not the one it was saved with.
-const ENTRY_CAR = "c.id, c.player_id, e.slot, c.name, c.url, c.price, c.image_key";
+// A car as entered: the player and slot are the entry's, not those it was saved with.
+const ENTRY_CAR = "c.id, e.player_id, e.slot, c.name, c.url, c.price, c.image_key";
 const money = (n: number) => `$${n.toLocaleString("en-US")}`;
 export const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -79,21 +79,46 @@ const carList = (picks: Car[]) => `<ul class="row">${picks.map((p) => carItem(p)
 const roster = (all: Player[], done: Set<number>, verb: string) =>
   `<ul class="roster">${all.map((p) => `<li${done.has(p.id) ? ' class="done"' : ""}>${esc(p.name)}, ${done.has(p.id) ? verb : "not yet"}</li>`).join("")}</ul>`;
 
-export function whoForm(all: Player[]) {
+export function whoForm(all: Player[], me?: Player | null) {
   return `<fieldset><legend>Who are you?</legend>
-<label>Your name <select name="player" required><option value="">Choose…</option>${all.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></label>
+<label>Your name <select name="player" required><option value="">Choose…</option>${all.map((p) => `<option value="${p.id}"${p.id === me?.id ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
 <label>Group code <input name="code" type="password" required autocomplete="off"></label></fieldset>`;
 }
 
-async function picksStage(env: Env): Promise<Response> {
+const pickChoice = (c: Car, slot: number, checked: boolean) => `<label class="choice pick"><input type="radio" name="slot${slot}" value="${c.id}" data-price="${c.price}" required${checked ? " checked" : ""}>
+<img src="/img/${c.id}" alt="" loading="lazy"><span><b>${esc(c.name)}</b> ${money(c.price)}<br><a href="/img/${c.id}" target="_blank">Photo</a>${c.url ? ` <a href="${esc(c.url)}" rel="noopener noreferrer" target="_blank">Listing</a>` : ""}</span></label>`;
+
+// Keeps the total current and stops the x-factor repeating a car picked above. The server checks again.
+const POOL_SCRIPT = `<script>{
+const form = document.getElementById("pool-form"), usd = (n) => "$" + n.toLocaleString("en-US");
+const update = () => {
+  const picked = (s) => form.querySelector("[name=slot" + s + "]:checked"), used = [picked(0)?.value, picked(1)?.value];
+  form.querySelectorAll("[name=slot${ANY_SLOT}]").forEach((r) => { r.disabled = used.includes(r.value); if (r.disabled) r.checked = false; });
+  const cars = [0, 1, 2].map(picked).filter(Boolean), total = cars.reduce((sum, r) => sum + Number(r.dataset.price), 0), diff = total - ${CAP};
+  document.getElementById("total").textContent = cars.length + " of 3 picked: " + usd(total) + (diff ? ", " + usd(Math.abs(diff)) + (diff > 0 ? " over" : " under") : ", right on");
+};
+form.addEventListener("change", update);
+addEventListener("pageshow", update);
+}</script>`;
+
+async function picksStage(env: Env, me: Player | null): Promise<Response> {
   const all = await players(env);
   const done = new Set((await env.DB.prepare("SELECT player_id FROM entries GROUP BY player_id HAVING COUNT(*) = 3").all<{ player_id: number }>())
     .results.map((r) => r.player_id));
+  // By price, so one person's finds don't sit together.
+  const pool = (await env.DB.prepare("SELECT * FROM cars ORDER BY price, id").all<Car>()).results;
+  const entry = me ? await entryOf(env, me.id) : [];
+  const groups = (i: number) => (i === ANY_SLOT ? [2, 1, 0] : [i]).map((s) => pool.filter((c) => c.slot === s)).filter((g) => g.length);
+  const choices = SLOTS.map((i) => `<fieldset><legend>${CATEGORIES[i]}</legend>
+${groups(i).map((g) => `<div class="row">${g.map((c) => pickChoice(c, i, entry.some((e) => e.slot === i && e.id === c.id))).join("")}</div>`).join("<hr>") || "<p>No cars here yet. Add the first one below.</p>"}</fieldset>`).join("");
   const ideas = pickIdeas();
   return page("Top Car Nerd 2026", `<p class="price">${money(CAP)}</p><p>Buys 3 cars: a daily driver, a sports car and an x-factor.</p>`,
-    `<h2>Your garage</h2><p>Find cars for sale that total about ${money(CAP)}. Save as many candidates as you like, then pick one per category as your entry. Your set counts once all 3 are chosen.</p>
-<p>Entries close ${fmtET(ENTRIES_CLOSE)}. Nobody sees anyone's cars until then.</p>
-<form class="narrow" id="picks-form" method="post" action="/topnerd2026/garage">${whoForm(all)}<button>Save a candidate to my garage</button></form>
+    `<h2>Pick your 3 cars</h2><p>Choose from every car the group has saved, aiming for about ${money(CAP)} in total. The x-factor can be any car. Two people can pick the same car.</p>
+<p>Entries close ${fmtET(ENTRIES_CLOSE)}. Nobody sees who picked what until voting ends.</p>
+<form id="pool-form" method="post" action="/topnerd2026/entry">${choices}<p id="total" aria-live="polite"></p>
+<div class="narrow">${whoForm(all, me)}<p>Submitting replaces any entry you already have.</p><button>Submit my 3 cars</button></div></form>${POOL_SCRIPT}
+<h2>Add your own car</h2><p>Found something better? Save it with a screenshot and it joins the list above for everyone.</p>
+${me ? `<p><a href="/topnerd2026/garage">Go to my garage</a></p>` : `<form class="narrow" id="picks-form" method="post" action="/topnerd2026/garage">${whoForm(all)}<button>Go to my garage</button></form>`}
 <h2>Need ideas?</h2><ul class="row">${ideas.map((c) => `<li><span class="sticker">${money(c.price)}</span><h3>${esc(c.name)}</h3></li>`).join("")}</ul>
 <p>Roughly ${money(ideas.reduce((s, c) => s + c.price, 0))} for all three. Reload the page for three more.</p>
 <h2>Who's in</h2>${roster(all, done, "submitted")}`);
@@ -124,31 +149,27 @@ async function resultsStage(env: Env): Promise<Response> {
 async function garagePage(env: Env, me: Player): Promise<Response> {
   const cars = (await env.DB.prepare("SELECT * FROM cars WHERE player_id = ? ORDER BY slot, id").bind(me.id).all<Car>()).results;
   const entry = await entryOf(env, me.id);
-  const chosen = (i: number) => entry.find((p) => p.slot === i)?.id;
   const total = entry.reduce((s, p) => s + p.price, 0);
   const diff = total - CAP;
   const missing = SLOTS.filter((i) => !entry.some((p) => p.slot === i)).map((i) => CATEGORIES[i].toLowerCase());
-  const choiceGroups = (i: number) => (i === ANY_SLOT ? [2, 1, 0] : [i]).map((s) => cars.filter((c) => c.slot === s)).filter((g) => g.length);
-  const garage = cars.length ? `<ul class="row">${cars.map((c) => carItem(c, `<form method="post" action="/topnerd2026/garage/delete" data-name="${esc(c.name)}" onsubmit="return confirm('Delete ' + this.dataset.name + ' from your garage? This cannot be undone.')"><input type="hidden" name="car" value="${c.id}"><button class="quiet" aria-label="Delete ${esc(c.name)}">🗑️ Delete</button></form>`)).join("")}</ul>` : "<p>Nothing saved yet. Add your first candidate above.</p>";
-  const entryForm = SLOTS.map((i) => `<fieldset><legend>${CATEGORIES[i]}</legend>
-<label class="choice"><input type="radio" name="slot${i}" value=""${chosen(i) === undefined ? " checked" : ""}> None</label>
-${choiceGroups(i).map((g) => g.map((c) => `<label class="choice"><input type="radio" name="slot${i}" value="${c.id}"${chosen(i) === c.id ? " checked" : ""}> ${esc(c.name)}, ${money(c.price)}</label>`).join("")).join("<hr>")}</fieldset>`).join("");
+  const garage = cars.length ? `<ul class="row">${cars.map((c) => carItem(c, `<form method="post" action="/topnerd2026/garage/delete" data-name="${esc(c.name)}" onsubmit="return confirm('Delete ' + this.dataset.name + ' from the group\\'s cars? This cannot be undone.')"><input type="hidden" name="car" value="${c.id}"><button class="quiet" aria-label="Delete ${esc(c.name)}">🗑️ Delete</button></form>`)).join("")}</ul>` : "<p>Nothing saved yet. Add your first car above.</p>";
   return page("My garage", `<p class="price">${money(total)}</p><p>${diff === 0 ? "Right on" : `${money(Math.abs(diff))} ${diff > 0 ? "over" : "under"}`} the ${money(CAP)} cap${missing.length ? `. Still needed: ${missing.join(", ")}.` : ""}</p>`,
     `<p>Hi ${esc(me.name)}. You can change your garage and entry until ${fmtET(ENTRIES_CLOSE)}. <a href="/topnerd2026">Back to the contest</a></p>
-<h2>My entry</h2><form method="post" action="/topnerd2026/garage/entry"><div class="row">${entryForm}</div><button>Save entry</button></form>
-<h2>Add a candidate</h2><form class="narrow" method="post" action="/topnerd2026/garage/add" enctype="multipart/form-data">
+<h2>${missing.length ? "My entry so far" : "You're in"}</h2>${entry.length ? carList(entry) : "<p>No cars picked yet.</p>"}
+<p><a href="/topnerd2026#pool-form">${missing.length ? "Pick my 3 cars" : "Change my cars"}</a></p>
+<h2>Add a car</h2><p>Everyone can pick the cars you add. Your name isn't shown with them.</p><form class="narrow" method="post" action="/topnerd2026/garage/add" enctype="multipart/form-data">
 <label>Category <select name="slot" required><option value="">Choose…</option>${SLOTS.map((i) => `<option value="${i}">${CATEGORIES[i]}</option>`).join("")}</select></label>
 <label>Name <input name="name" required></label>
 <label>Price (USD) <input name="price" type="number" min="0" step="1" required></label>
 <label>Listing URL (optional) <input name="url" type="url"></label>
 <label>Screenshot (image, max 15MB) <input name="shot" type="file" accept="image/*" required></label><button>Save to garage</button></form>
-<h2>My garage</h2>${garage}`);
+<h2>Cars I added</h2>${garage}`);
 }
 
 // A category's only car is its entry, unless the player has already picked.
 const pickLoneCar = (env: Env, playerId: number, slot: number) => env.DB.prepare(
-  "INSERT OR IGNORE INTO entries (player_id, slot, car_id) SELECT player_id, slot, MIN(id) FROM cars WHERE player_id = ? AND slot = ? GROUP BY player_id, slot HAVING COUNT(*) = 1 AND MIN(id) NOT IN (SELECT car_id FROM entries)",
-).bind(playerId, slot);
+  "INSERT OR IGNORE INTO entries (player_id, slot, car_id) SELECT player_id, slot, MIN(id) FROM cars WHERE player_id = ? AND slot = ? GROUP BY player_id, slot HAVING COUNT(*) = 1 AND MIN(id) NOT IN (SELECT car_id FROM entries WHERE player_id = ?)",
+).bind(playerId, slot, playerId);
 
 async function addCar(env: Env, me: Player, form: FormData): Promise<Response | null> {
   const slot = slotOf(form.get("slot"));
@@ -173,11 +194,13 @@ async function addCar(env: Env, me: Player, form: FormData): Promise<Response | 
   return null;
 }
 
-async function deleteCar(env: Env, me: Player, form: FormData): Promise<null> {
+async function deleteCar(env: Env, me: Player, form: FormData): Promise<Response | null> {
   const car = await env.DB.prepare("SELECT * FROM cars WHERE id = ? AND player_id = ?").bind(Number(form.get("car")), me.id).first<Car>();
   if (!car) return null;
+  if (await env.DB.prepare("SELECT 1 FROM entries WHERE car_id = ? AND player_id != ?").bind(car.id, me.id).first())
+    return fail("Someone else has this car in their entry, so it can't be deleted", 409);
   await env.DB.batch([
-    env.DB.prepare("DELETE FROM entries WHERE car_id = ?").bind(car.id),
+    env.DB.prepare("DELETE FROM entries WHERE car_id = ? AND player_id = ?").bind(car.id, me.id),
     env.DB.prepare("DELETE FROM cars WHERE id = ?").bind(car.id),
     pickLoneCar(env, me.id, car.slot),
   ]);
@@ -186,22 +209,20 @@ async function deleteCar(env: Env, me: Player, form: FormData): Promise<null> {
 }
 
 async function saveEntry(env: Env, me: Player, form: FormData): Promise<Response | null> {
-  const stmts = [];
-  const picked = new Set<string>();
+  const ids = SLOTS.map((slot) => Number(form.get(`slot${slot}`)));
+  const missing = SLOTS.filter((slot) => !ids[slot]).map((slot) => CATEGORIES[slot].toLowerCase());
+  if (missing.length) return fail(`Still needed: ${missing.join(", ")}`, 400);
+  if (new Set(ids).size !== ids.length) return fail("Each car can only fill one category", 400);
   for (const slot of SLOTS) {
-    const raw = String(form.get(`slot${slot}`) ?? "");
-    if (!raw) { stmts.push(env.DB.prepare("DELETE FROM entries WHERE player_id = ? AND slot = ?").bind(me.id, slot)); continue; }
-    if (picked.has(raw)) return fail("Each car can only fill one category", 400);
-    picked.add(raw);
-    const car = await env.DB.prepare("SELECT slot FROM cars WHERE id = ? AND player_id = ?").bind(Number(raw), me.id).first<{ slot: number }>();
-    if (!car || !inEntrySlot(car, slot)) return fail(`${CATEGORIES[slot]}: choose one of your own ${CATEGORIES[slot].toLowerCase()} cars`, 400);
-    stmts.push(env.DB.prepare("INSERT OR REPLACE INTO entries (player_id, slot, car_id) VALUES (?, ?, ?)").bind(me.id, slot, Number(raw)));
+    const car = await env.DB.prepare("SELECT slot FROM cars WHERE id = ?").bind(ids[slot]).first<{ slot: number }>();
+    if (!car || !inEntrySlot(car, slot)) return fail(`${CATEGORIES[slot]}: that car isn't available. Reload the page and choose another`, 400);
   }
-  await env.DB.batch(stmts);
+  await env.DB.batch(SLOTS.map((slot) =>
+    env.DB.prepare("INSERT OR REPLACE INTO entries (player_id, slot, car_id) VALUES (?, ?, ?)").bind(me.id, slot, ids[slot])));
   return null;
 }
 
-const GARAGE_ACTIONS: Record<string, (env: Env, me: Player, form: FormData) => Promise<Response | null>> = { add: addCar, delete: deleteCar, entry: saveEntry };
+const GARAGE_ACTIONS: Record<string, (env: Env, me: Player, form: FormData) => Promise<Response | null>> = { add: addCar, delete: deleteCar };
 
 const COOKIE = "garage";
 async function cookiePlayer(req: Request, env: Env): Promise<Player | null> {
@@ -227,12 +248,11 @@ export async function handle(req: Request, env: Env, now: Date): Promise<Respons
   const back = (path: string) => Response.redirect(`${url.origin}${path}`, 303);
 
   if (kind === "img" && a && !rest.length && req.method === "GET") {
-    const car = await env.DB.prepare("SELECT player_id, image_key FROM cars WHERE id = ?").bind(Number(a)).first<Car>();
-    if (!car || (stage === "picks" && (await cookiePlayer(req, env))?.id !== car.player_id)) return text("Not found", 404);
+    const car = await env.DB.prepare("SELECT image_key FROM cars WHERE id = ?").bind(Number(a)).first<Car>();
+    if (!car) return text("Not found", 404);
     const obj = await env.SHOTS.get(car.image_key);
     if (!obj) return text("Not found", 404);
-    const cache = stage === "picks" ? "private, no-store" : "public, max-age=300";
-    return new Response(obj.body, { headers: { "content-type": obj.httpMetadata?.contentType ?? "application/octet-stream", "cache-control": cache } });
+    return new Response(obj.body, { headers: { "content-type": obj.httpMetadata?.contentType ?? "application/octet-stream", "cache-control": "public, max-age=300" } });
   }
   if (kind === "feed") return feed(req, env, url.pathname.split("/").slice(2), url.searchParams);
   if (kind === "feed.json" && !a && req.method === "GET") return feedJson(env);
@@ -252,18 +272,20 @@ export async function handle(req: Request, env: Env, now: Date): Promise<Respons
   if (rest.length) return text("Not found", 404);
 
   if (req.method === "GET" && !a) {
-    if (stage === "picks") return picksStage(env);
+    if (stage === "picks") return picksStage(env, await cookiePlayer(req, env));
     return stage === "voting" ? votingStage(env) : resultsStage(env);
   }
-  if (req.method !== "POST" || (a !== "garage" && a !== "vote")) return text("Not found", 404);
+  if (req.method !== "POST" || (a !== "garage" && a !== "entry" && a !== "vote")) return text("Not found", 404);
 
   const form = await req.formData();
   if (!codeMatches(form.get("code"), env.GROUP_CODE)) return fail("Wrong group code", 403);
   const me = await formPlayer(env, form);
   if (!me) return fail("Choose your name from the list", 400);
 
-  if (a === "garage") {
+  if (a === "garage" || a === "entry") {
     if (stage !== "picks") return fail("Entries are closed", 403, false);
+    const error = a === "entry" ? await saveEntry(env, me, form) : null;
+    if (error) return error;
     const res = back("/topnerd2026/garage");
     return new Response(null, { status: 303, headers: { location: res.headers.get("location")!, "set-cookie": `${COOKIE}=${me.token}; HttpOnly; Secure; SameSite=Lax; Path=/` } });
   }
